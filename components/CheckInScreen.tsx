@@ -30,11 +30,12 @@ import {
   SaveStatus,
   snapshotIsEmpty,
 } from '../lib/jobSnapshot';
-import { analyzeTranscript, hasOpenAiKey, refineTask, transcribeAudio } from '../lib/llm-communication/api';
+import { analyzeTranscript, hasOpenAiKey, transcribeAudio } from '../lib/llm-communication/api';
 import { useOrderContext } from '../lib/orderContext';
 import { clearDraft, loadDraft, saveDraft } from '../lib/persist';
 import { setTaskSide, taskFromPriceItem } from '../lib/prices';
 import { useScrollToTop } from '../lib/scrollToTop';
+import { useTaskVoiceEdit } from '../lib/taskVoiceEdit';
 import { startWebSpeech, stopWebSpeech, webSpeechAvailable } from '../lib/speech';
 import { STRINGS } from '../lib/strings';
 import { jobImageUrl, saveCustomer, saveJob, uploadJobImage } from '../lib/supabase';
@@ -48,6 +49,7 @@ import {
   NewProduct,
   PriceItem,
   Side,
+  Task,
   approvedTotal,
   tasksTotal,
   uid,
@@ -122,8 +124,6 @@ export function CheckInScreen({ loadRequest }: { loadRequest: LoadRequest | null
   const [showBookings, setShowBookings] = useState(false);
   const [showManualBike, setShowManualBike] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
-  const [voiceEditId, setVoiceEditId] = useState<string | null>(null);
-  const [voiceEditRecording, setVoiceEditRecording] = useState(false);
   const restored = useRef(false);
   // What has been stored in Supabase for the current job. Replaced (not
   // mutated) on Ny order, so an in-flight save of the old job can't leak in.
@@ -514,6 +514,21 @@ export function CheckInScreen({ loadRequest }: { loadRequest: LoadRequest | null
     }
   }, [recorder, useWebSpeech, prices]);
 
+  const findTask = useCallback((taskId: string) => tasks.find((task) => task.id === taskId), [tasks]);
+  const replaceTask = useCallback(
+    (taskId: string, updated: Task) =>
+      setTasks((current) => current.map((item) => (item.id === taskId ? updated : item))),
+    [setTasks]
+  );
+  const { voiceEditId, toggleTaskVoice, voiceStateFor } = useTaskVoiceEdit({
+    recorder,
+    prices,
+    findTask,
+    onRefined: replaceTask,
+    onError: setError,
+    blocked: phase !== 'idle',
+  });
+
   const handleToggle = useCallback(() => {
     if (phase === 'recording') {
       void stopRecording();
@@ -521,64 +536,6 @@ export function CheckInScreen({ loadRequest }: { loadRequest: LoadRequest | null
       void startRecording();
     }
   }, [phase, startRecording, stopRecording, voiceEditId]);
-
-  // Röstredigering av ett enskilt jobb: tryck mic på kortet, prata in
-  // ändringen (t.ex. "föreslå andra Pirelli 28 mm"), tryck stopp.
-  const toggleTaskVoice = useCallback(
-    async (taskId: string) => {
-      const task = tasks.find((item) => item.id === taskId);
-      if (!task) return;
-
-      if (voiceEditId === taskId && voiceEditRecording) {
-        setVoiceEditRecording(false);
-        try {
-          let text: string;
-          if (useWebSpeech) {
-            text = await stopWebSpeech();
-          } else {
-            await recorder.stop();
-            await setAudioModeAsync({ allowsRecording: false });
-            const uri = recorder.uri;
-            if (!uri) throw new Error('Ingen inspelning hittades.');
-            text = await transcribeAudio(uri);
-          }
-          if (!text) throw new Error('Ingen text uppfattades – försök igen.');
-
-          const updated = await refineTask(task, text, prices);
-          setTasks((current) =>
-            current.map((item) => (item.id === taskId ? updated : item))
-          );
-        } catch (err) {
-          setError(err instanceof Error ? err.message : String(err));
-        } finally {
-          setVoiceEditId(null);
-        }
-        return;
-      }
-
-      if (voiceEditId || phase !== 'idle') return;
-      setError('');
-      try {
-        if (useWebSpeech) {
-          startWebSpeech();
-        } else {
-          const permission = await AudioModule.requestRecordingPermissionsAsync();
-          if (!permission.granted) {
-            Alert.alert('Mikrofon', 'Ge appen tillgång till mikrofonen i Inställningar.');
-            return;
-          }
-          await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-          await recorder.prepareToRecordAsync();
-          recorder.record();
-        }
-        setVoiceEditId(taskId);
-        setVoiceEditRecording(true);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
-      }
-    },
-    [tasks, phase, recorder, useWebSpeech, voiceEditId, voiceEditRecording, prices]
-  );
 
   const removeTask = useCallback((taskId: string) => {
     setTasks((current) => current.filter((task) => task.id !== taskId));
@@ -762,13 +719,7 @@ export function CheckInScreen({ loadRequest }: { loadRequest: LoadRequest | null
                       onAddProduct={addProduct}
                       onRemoveProduct={removeProduct}
                       onUpdateProduct={updateProduct}
-                      voiceState={
-                        voiceEditId === task.id
-                          ? voiceEditRecording
-                            ? 'recording'
-                            : 'processing'
-                          : undefined
-                      }
+                      voiceState={voiceStateFor(task.id)}
                       onVoiceEdit={toggleTaskVoice}
                       onSetSide={setSide}
                       bike={bikeAnalysis.status === 'ready' ? bikeAnalysis.bike.bike : null}

@@ -31,6 +31,8 @@ export const statusColors = {
   checked_in: '#4FB8C4',
   received: '#4F89C4',
   inspected: '#C4A14F',
+  awaiting_part: '#C44F5B',
+  part_arrived: '#8FC44F',
   awaiting_customer: '#C44F89',
   customer_approved: '#724FC4',
   in_progress: '#C4724F',

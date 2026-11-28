@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   FlatList,
   ListRenderItemInfo,
-  Platform,
   Pressable,
   RefreshControl,
   Text,
@@ -210,6 +209,19 @@ export function JobsScreen({
     [load, order.bookingId, setCurrentStatus]
   );
 
+  // The database moved the job's status (a part was marked or arrived).
+  const statusSynced = useCallback(
+    (id: string, status: JobStatus) => {
+      if (id === order.bookingId) setCurrentStatus(status);
+      setJobs((current) =>
+        current?.some((e) => e.id === id && e.status !== status)
+          ? current.map((e) => (e.id === id ? { ...e, status } : e))
+          : current
+      );
+    },
+    [order.bookingId, setCurrentStatus]
+  );
+
   const updateComment = useCallback(
     (id: string, field: CommentField, text: string) => {
       const job = jobs?.find((e) => e.id === id);
@@ -273,7 +285,7 @@ export function JobsScreen({
       <View
         style={[
           styles.titleRow,
-          { paddingTop: Platform.OS === 'android' ? insets.top + 16 : insets.top + 8 },
+          { paddingTop: insets.top + 16 },
         ]}
       >
         <Text style={styles.title}>Jobb</Text>
@@ -409,6 +421,7 @@ export function JobsScreen({
         onOpenJobList={onOpenJobList}
         onSelectBike={onSelectBike}
         onDelete={removeJob}
+        onStatusSynced={statusSynced}
       />
     </View>
   );

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -10,13 +10,11 @@ import {
 import { confirmDestructive } from '../lib/confirm';
 import { colors } from '../lib/theme';
 import { NewProduct, Side, Task, Product, taskTotal } from '../lib/types';
-import { productImageUrl } from '../lib/productSearch';
-import { findInStock, getInStockStatus, subscribeInStock } from '../lib/inStockCache';
 import { BikeData } from '../lib/bikeAnalysis';
 import { needsSide, sideLabel, standardProductsFor, taskWarnings } from '../lib/prices';
 import { AddProductModal } from './AddProductModal';
 import { FitPressable } from './FitPressable';
-import { ImagePreviewModal } from './ImagePreviewModal';
+import { ProductLine } from './ProductDetail';
 import { CategoryCard } from './CategoryCard';
 import { styles } from './TaskCard.styles';
 
@@ -60,9 +58,6 @@ export function TaskCard({
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editPrice, setEditPrice] = useState('');
-  const [previewUri, setPreviewUri] = useState<string | null>(null);
-  // Re-render when the in-stock list loads, so older products find their photo.
-  useSyncExternalStore(subscribeInStock, getInStockStatus);
 
   const commitPrice = () => {
     if (editingId) {
@@ -78,6 +73,24 @@ export function TaskCard({
   return (
     <CategoryCard category={task.category} style={rejected && styles.cardRejected}>
       <View style={styles.topRow}>
+        {onVoiceEdit ? (
+          <Pressable
+            onPress={() => onVoiceEdit(task.id)}
+            hitSlop={8}
+            style={[styles.voice, voiceState === 'recording' && styles.voiceActive]}
+            disabled={voiceState === 'processing'}
+          >
+            {voiceState === 'processing' ? (
+              <ActivityIndicator size="small" color={colors.accentLight} />
+            ) : (
+              <Ionicons
+                name={voiceState === 'recording' ? 'stop' : 'mic-outline'}
+                size={22}
+                color={voiceState === 'recording' ? colors.onAccent : colors.accentLight}
+              />
+            )}
+          </Pressable>
+        ) : null}
         <View style={styles.topRowBadges}>
           {task.severity === 'kritisk' || task.approval ? (
             <View style={styles.categoryRow}>
@@ -126,24 +139,6 @@ export function TaskCard({
       <View style={styles.header}>
         <Text style={[styles.title, styles.headerText]}>{task.title}</Text>
         <Text style={[styles.price, rejected && styles.priceStruck]}>{task.price} kr</Text>
-        {onVoiceEdit ? (
-          <Pressable
-            onPress={() => onVoiceEdit(task.id)}
-            hitSlop={8}
-            style={[styles.voice, voiceState === 'recording' && styles.voiceActive]}
-            disabled={voiceState === 'processing'}
-          >
-            {voiceState === 'processing' ? (
-              <ActivityIndicator size="small" color={colors.accentLight} />
-            ) : (
-              <Ionicons
-                name={voiceState === 'recording' ? 'stop' : 'mic-outline'}
-                size={22}
-                color={voiceState === 'recording' ? colors.onAccent : colors.accentLight}
-              />
-            )}
-          </Pressable>
-        ) : null}
       </View>
       {voiceState === 'recording' ? (
         <Text style={styles.voiceHint}>
@@ -161,46 +156,29 @@ export function TaskCard({
         </View>
       ) : null}
 
-      {task.products.map((product) => {
-        // A product saved before it kept its supplier gets it from the in-stock list.
-        const stocked = !product.supplier && product.articleNumber ? findInStock(product.articleNumber) : undefined;
-        const imageUrl = productImageUrl(
-          stocked
-            ? { ...product, supplier: stocked.supplier?.name, ean: stocked.ean, hasImage: stocked.hasImage }
-            : product
-        );
-        return (
+      {task.products.map((product) => (
         <View key={product.id} style={styles.productRow}>
-          <Ionicons name="cube-outline" size={15} color={colors.textSecondary} />
-          <View style={styles.productInfo}>
+          <ProductLine
+            product={product}
+            onRemove={() => onRemoveProduct(task.id, product.id)}
+            style={styles.productInfo}
+          >
             <Text style={styles.productName}>
               {product.quantity ? `${product.quantity} st ` : ''}
               {product.name}
             </Text>
-            {product.label || product.stock !== undefined || imageUrl ? (
+            {product.label || product.stock !== undefined ? (
               <Text style={styles.productMeta}>
                 {product.label ? PRODUCT_LABELS[product.label] : null}
                 {product.label && product.stock !== undefined ? ' · ' : null}
                 {product.stock !== undefined ? (
-                  <Text
-                    style={
-                      product.stock > 0 ? styles.inStock : styles.orderItem
-                    }
-                  >
-                    {product.stock > 0
-                      ? 'I lager'
-                      : 'Beställningsvara'}
-                  </Text>
-                ) : null}
-                {imageUrl && (product.label || product.stock !== undefined) ? ' · ' : null}
-                {imageUrl ? (
-                  <Text style={styles.imageLink} onPress={() => setPreviewUri(imageUrl)}>
-                    Bild
+                  <Text style={product.stock > 0 ? styles.inStock : styles.orderItem}>
+                    {product.stock > 0 ? 'I lager' : 'Beställningsvara'}
                   </Text>
                 ) : null}
               </Text>
             ) : null}
-          </View>
+          </ProductLine>
           {editingId === product.id ? (
             <TextInput
               style={[styles.input, styles.inputEditPrice]}
@@ -235,16 +213,8 @@ export function TaskCard({
               </Text>
             </Pressable>
           )}
-          <Pressable
-            onPress={() => onRemoveProduct(task.id, product.id)}
-            hitSlop={8}
-            style={styles.remove}
-          >
-            <Ionicons name="close" size={18} color={colors.textSoft} />
-          </Pressable>
         </View>
-        );
-      })}
+      ))}
 
       {task.products.length > 0 ? (
         <View style={styles.totalRow}>
@@ -259,7 +229,6 @@ export function TaskCard({
         <Ionicons name="add-circle-outline" size={20} color={colors.accentLight} />
         <Text style={styles.addProductText}>Lägg till produkt</Text>
       </FitPressable>
-      <ImagePreviewModal uri={previewUri} onClose={() => setPreviewUri(null)} />
       <AddProductModal
         visible={adding}
         standardProducts={standardProductsFor(task)}

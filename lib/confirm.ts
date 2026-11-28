@@ -16,3 +16,12 @@ export function confirmDestructive(
     { text: confirmLabel, style: 'destructive', onPress: onConfirm },
   ]);
 }
+
+/** Plain message dialog (browser alert on web), e.g. for a failed save. */
+export function notify(title: string, message: string): void {
+  if (Platform.OS === 'web') {
+    window.alert(`${title}\n\n${message}`);
+    return;
+  }
+  Alert.alert(title, message);
+}

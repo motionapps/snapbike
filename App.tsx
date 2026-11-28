@@ -30,6 +30,7 @@ import { JobListScreen } from './components/JobListScreen';
 import { JobNotesModal, NoteEntry } from './components/JobNotesModal';
 import { JobsScreen } from './components/JobsScreen';
 import { MessagesScreen } from './components/MessagesScreen';
+import { PartOrdersProvider } from './components/PartOrders';
 import { SettingsScreen } from './components/SettingsScreen';
 import { StaffProvider } from './components/StaffProvider';
 import { AuthProvider, useAuth } from './lib/auth/AuthProvider';
@@ -215,6 +216,15 @@ function Root() {
     [order.bookingId]
   );
 
+  // Marking a part moves the job's status in the database; follow it here.
+  const currentJobId = order.bookingId;
+  const partJobStatus = useCallback(
+    (id: string, status: JobStatus) => {
+      if (id === currentJobId) setCurrentStatus(status);
+    },
+    [currentJobId]
+  );
+
   const currentBike = bikeAnalysis.status === 'ready' ? bikeAnalysis.bike.bike : null;
   const hasCurrentBike = order.customer !== null || currentBike !== null;
 
@@ -323,6 +333,7 @@ function Root() {
           value={hasCurrentBike ? { ...insets, top: 0 } : insets}
         >
         <ScrollToTopContext.Provider value={scrollToTop}>
+        <PartOrdersProvider jobId={currentJobId} onJobStatus={partJobStatus}>
 
           <Animated.View style={[styles.page, { opacity: pageFade }]}>
           <View style={[styles.page, tab !== 'note' && styles.pageHidden]}>
@@ -353,6 +364,7 @@ function Root() {
           </View>
           {IS_WEB && tab === 'settings' ? <SettingsScreen headerRight={hasCurrentBike ? currentBikeBar : null} /> : null}
           </Animated.View>
+        </PartOrdersProvider>
         </ScrollToTopContext.Provider>
         </SafeAreaInsetsContext.Provider>
 

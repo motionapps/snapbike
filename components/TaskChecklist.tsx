@@ -15,6 +15,7 @@ import {
 import { colors } from '../lib/theme';
 import { Task, productTotal, taskTotal } from '../lib/types';
 import { CategoryCard } from './CategoryCard';
+import { ProductLine } from './ProductDetail';
 import { styles } from './TaskChecklist.styles';
 import { webPage, webScroll, webScrollContent } from '../lib/webEdge';
 import { FitPressable } from './FitPressable';
@@ -86,9 +87,9 @@ export function ChecklistRow({
             <View style={styles.rowText}>
               <Text style={[styles.rowTitle, done && styles.rowTitleDone]}>{task.title}</Text>
               {task.products.map((product) => (
-                <Text key={product.id} style={[styles.rowProduct, done && styles.rowTextDone]}>
-                  {product.name}
-                </Text>
+                <ProductLine key={product.id} product={product}>
+                  <Text style={[styles.rowProduct, done && styles.rowTextDone]}>{product.name}</Text>
+                </ProductLine>
               ))}
               {task.note ? (
                 <Text style={styles.rowNote} numberOfLines={1}>
@@ -168,9 +169,11 @@ export function TaskDetailModal({
                   </Text>
                   <Text style={styles.lineValue}>{kr(productTotal(product))}</Text>
                 </View>
-                <Text style={styles.productMeta} selectable>
-                  Art.nr {product.articleNumber || '–'}
-                </Text>
+                <ProductLine product={product}>
+                  <Text style={styles.productMeta} selectable>
+                    Art.nr {product.articleNumber || '–'}
+                  </Text>
+                </ProductLine>
               </View>
             ))}
           </View>

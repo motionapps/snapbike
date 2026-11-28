@@ -107,18 +107,11 @@ export const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fonts.bold,
   },
-  remove: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.cardRaised,
-  },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    marginBottom: 6,
   },
   topRowBadges: {
     flex: 1,
@@ -176,11 +169,6 @@ export const styles = StyleSheet.create({
   orderItem: {
     color: statusColors.inspected,
     fontFamily: fonts.semiBold,
-  },
-  imageLink: {
-    color: colors.accentLight,
-    fontFamily: fonts.semiBold,
-    textDecorationLine: 'underline',
   },
   categoryRow: {
     flexDirection: 'row',
@@ -259,6 +247,8 @@ export const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   addProduct: {
+    // 16 in all with the card's 10 gap, with or without a total above.
+    marginTop: 6,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

@@ -148,6 +148,8 @@ export const JOB_STATUSES = [
   'checked_in',
   'received',
   'inspected',
+  'awaiting_part',
+  'part_arrived',
   'awaiting_customer',
   'customer_approved',
   'in_progress',
@@ -162,10 +164,27 @@ export const STATUS_LABELS: Record<JobStatus, string> = {
   checked_in: 'Drop-in',
   received: 'Mottagen',
   inspected: 'Besiktigad',
+  awaiting_part: 'Väntar på del',
+  part_arrived: 'Del har kommit',
   awaiting_customer: 'Väntar på kund',
   customer_approved: 'Godkänd av kund',
   in_progress: 'Under arbete',
   ready: 'Klar',
+  delivered: 'Utlämnad',
+};
+
+/** The job status as the customer sees it on the customer link. */
+export const CUSTOMER_STATUS_LABELS: Record<JobStatus, string> = {
+  booked: 'Bokad',
+  checked_in: 'Inlämnad',
+  received: 'Inlämnad',
+  inspected: 'Besiktigad',
+  awaiting_part: 'Väntar på del',
+  part_arrived: 'Del har kommit',
+  awaiting_customer: 'Väntar på ditt svar',
+  customer_approved: 'Godkänd',
+  in_progress: 'Under arbete',
+  ready: 'Klar att hämta',
   delivered: 'Utlämnad',
 };
 

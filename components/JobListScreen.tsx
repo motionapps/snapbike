@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
+import { RecordingPresets, useAudioRecorder } from 'expo-audio';
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { setTaskSide, taskFromPriceItem } from '../lib/prices';
 import {
   ActivityIndicator,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -16,6 +16,7 @@ import { useOrderContext } from '../lib/orderContext';
 import { approveJobListVerbally, fetchJobList, fetchJobStatus, sendJobList } from '../lib/supabase';
 import { STRINGS } from '../lib/strings';
 import { useScrollToTop } from '../lib/scrollToTop';
+import { useTaskVoiceEdit } from '../lib/taskVoiceEdit';
 import { colors } from '../lib/theme';
 import {
   PriceItem,
@@ -35,6 +36,7 @@ import { CategoryCard } from './CategoryCard';
 import { DoneButton, LockedBanner, StepLock, useSetStepDone, useStepLocked } from './StepDone';
 import { StepEmployeePicker, useEnsureStepEmployee } from './StepEmployee';
 import { ChecklistRow, TaskDetailModal } from './TaskChecklist';
+import { ProductLine } from './ProductDetail';
 import { TaskCard } from './TaskCard';
 import { TaskCardGrid } from './TaskCardGrid';
 import { styles } from './JobListScreen.styles';
@@ -82,6 +84,7 @@ function mergeReceptionApprovals(local: Task[], stored: Task[]): Task[] {
  */
 export function JobListScreen({ active }: { active: boolean }) {
   const insets = useSafeAreaInsets();
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const {
     tasks,
     setTasks,
@@ -227,6 +230,27 @@ export function JobListScreen({ active }: { active: boolean }) {
     [setTasks]
   );
 
+  // Voice edit works on both lists: a Mottagning task keeps its approval, a
+  // remark task needs a new answer from the customer.
+  const findTask = useCallback(
+    (taskId: string) => [...tasks, ...inspectionTasks].find((task) => task.id === taskId),
+    [tasks, inspectionTasks]
+  );
+  const replaceTask = useCallback(
+    (taskId: string, updated: Task) =>
+      tasks.some((task) => task.id === taskId)
+        ? changeReceptionTask(taskId, () => updated)
+        : changeTask(taskId, () => updated),
+    [tasks, changeReceptionTask, changeTask]
+  );
+  const { toggleTaskVoice, voiceStateFor } = useTaskVoiceEdit({
+    recorder,
+    prices,
+    findTask,
+    onRefined: replaceTask,
+    onError: setError,
+  });
+
   const receptionHandlers = {
     onSetSide: (taskId: string, side: Side) =>
       changeReceptionTask(taskId, (task) => setTaskSide(task, side)),
@@ -337,6 +361,8 @@ export function JobListScreen({ active }: { active: boolean }) {
         onUpdateProduct={updateProduct}
         onSetApproval={sent ? setApproval : undefined}
         onSetSide={setSide}
+        voiceState={voiceStateFor(task.id)}
+        onVoiceEdit={toggleTaskVoice}
         bike={bike}
       />
     );
@@ -347,7 +373,14 @@ export function JobListScreen({ active }: { active: boolean }) {
     ) : locked ? (
       <TaskRow key={task.id} task={task} />
     ) : (
-      <TaskCard key={task.id} task={task} bike={bike} {...receptionHandlers} />
+      <TaskCard
+        key={task.id}
+        task={task}
+        bike={bike}
+        voiceState={voiceStateFor(task.id)}
+        onVoiceEdit={toggleTaskVoice}
+        {...receptionHandlers}
+      />
     );
 
   // Cards go side by side on big screens.
@@ -364,7 +397,7 @@ export function JobListScreen({ active }: { active: boolean }) {
       <View
         style={[
           styles.titleRow,
-          { paddingTop: Platform.OS === 'android' ? insets.top + 16 : insets.top + 8 },
+          { paddingTop: insets.top + 16 },
         ]}
       >
         <Text style={styles.title}>Jobblista</Text>
@@ -454,6 +487,14 @@ export function JobListScreen({ active }: { active: boolean }) {
               </>
             ) : null}
             <View style={styles.actionRow}>
+              <View style={styles.actionRowItem}>
+                <SecondaryButton
+                  label="Förhandsgranska"
+                  icon="eye-outline"
+                  disabled={!jobListSend}
+                  onPress={preview}
+                />
+              </View>
               {!sent ? (
                 <View style={styles.actionRowItem}>
                   <PrimaryButton
@@ -464,14 +505,6 @@ export function JobListScreen({ active }: { active: boolean }) {
                   />
                 </View>
               ) : null}
-              <View style={styles.actionRowItem}>
-                <SecondaryButton
-                  label="Förhandsgranska"
-                  icon="eye-outline"
-                  disabled={!jobListSend}
-                  onPress={preview}
-                />
-              </View>
             </View>
             {editing ? (
               <Pressable onPress={cancelEdit} disabled={busy} style={styles.cancel} hitSlop={8}>
@@ -620,9 +653,9 @@ function TaskRow({ task }: { task: Task }) {
         <View style={styles.rowText}>
           <Text style={[styles.rowTitle, rejected && styles.struck]}>{task.title}</Text>
           {task.products.map((product) => (
-            <Text key={product.id} style={styles.rowProduct}>
-              {product.name}
-            </Text>
+            <ProductLine key={product.id} product={product}>
+              <Text style={styles.rowProduct}>{product.name}</Text>
+            </ProductLine>
           ))}
         </View>
         {task.approval ? (

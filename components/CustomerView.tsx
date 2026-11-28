@@ -30,7 +30,8 @@ import {
 import { INSPECTION_TEMPLATE, inspectionItemsForTitle } from '../lib/inspection';
 import { jobImageUrl } from '../lib/supabase';
 import { inspectionImageUrl, taskImageUrl } from '../lib/taskImages';
-import { Task, approvedTotal, splitJobList, taskTotal } from '../lib/types';
+import { statusColors } from '../lib/theme';
+import { CUSTOMER_STATUS_LABELS, Task, approvedTotal, splitJobList, taskTotal } from '../lib/types';
 import { c, styles } from './CustomerView.styles';
 
 type Approval = 'godkänd' | 'nekad';
@@ -203,6 +204,10 @@ export function CustomerView({ token, preview = isPreviewLocation() }: { token: 
       <Text style={styles.title}>
         {job.firstName ? `Hej ${job.firstName}!` : 'Hej!'}
       </Text>
+      <View style={styles.statusPill}>
+        <View style={[styles.statusDot, { backgroundColor: statusColors[job.status] }]} />
+        <Text style={styles.statusText}>{CUSTOMER_STATUS_LABELS[job.status]}</Text>
+      </View>
       <Text style={styles.muted}>
         {sent
           ? `Vi har gått igenom din cykel${job.bikeNumber ? ` (nr ${job.bikeNumber})` : ''}. ` +

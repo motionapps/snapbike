@@ -18,6 +18,8 @@ const kr = (n: number) => `${n.toLocaleString('sv-SE')} kr`;
 import { BikeDetails } from './BikeDetails';
 import { JobHeader } from './JobHeader';
 import { CommentField, JobNotesModal, NoteEntry } from './JobNotesModal';
+import { PartOrdersProvider } from './PartOrders';
+import { ProductLine } from './ProductDetail';
 import { StatusPill } from './StatusPill';
 import { ZoomableImageModal } from './ZoomableImageModal';
 import { styles } from './JobDetailModal.styles';
@@ -35,6 +37,8 @@ type Props = {
   onOpenJobList: (job: Job) => void;
   onSelectBike: (job: Job) => void;
   onDelete: (id: string) => void;
+  /** Marking a part moved the job's status in the database. */
+  onStatusSynced: (id: string, status: JobStatus) => void;
 };
 
 /** The next step for each status: a label and what it does. */
@@ -52,6 +56,7 @@ export function JobDetailModal({
   onOpenJobList,
   onSelectBike,
   onDelete,
+  onStatusSynced,
 }: Props) {
   const [zoomUri, setZoomUri] = useState<string | null>(null);
   // Snapshot of what the notes modal shows; null when it is closed.
@@ -144,6 +149,8 @@ export function JobDetailModal({
           },
         };
       case 'inspected':
+      case 'awaiting_part':
+      case 'part_arrived':
       case 'awaiting_customer':
       case 'customer_approved':
       case 'in_progress':
@@ -173,6 +180,7 @@ export function JobDetailModal({
       onRequestClose={close}
       onDismiss={runAfterDismiss}
     >
+      <PartOrdersProvider jobId={job?.id ?? null} onJobStatus={onStatusSynced}>
       {job ? (
         <KeyboardAvoidingView
           style={[styles.sheet, webPage]}
@@ -297,11 +305,13 @@ export function JobDetailModal({
                     </View>
                     {task.products.map((product) => (
                       <View key={product.id} style={styles.overviewLineRow}>
-                        <Text style={[styles.overviewLine, styles.overviewProductName]}>
-                          {(product.quantity ?? 1) > 1
-                            ? `${product.quantity} × ${product.name} (${kr(product.price)}/st)`
-                            : product.name}
-                        </Text>
+                        <ProductLine product={product}>
+                          <Text style={[styles.overviewLine, styles.overviewProductName]}>
+                            {(product.quantity ?? 1) > 1
+                              ? `${product.quantity} × ${product.name} (${kr(product.price)}/st)`
+                              : product.name}
+                          </Text>
+                        </ProductLine>
                         <Text style={styles.overviewLine}>{kr(productTotal(product))}</Text>
                       </View>
                     ))}
@@ -389,6 +399,7 @@ export function JobDetailModal({
       ) : (
         <View style={[styles.sheet, webPage]} />
       )}
+      </PartOrdersProvider>
     </Modal>
   );
 }

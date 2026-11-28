@@ -1,15 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useState } from 'react';
-import {
-  ActionSheetIOS,
-  Modal,
-  Platform,
-  Pressable,
-  Text,
-  View,
-} from 'react-native';
+import { useMemo } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { colors, statusColors } from '../lib/theme';
 import { JOB_STATUSES, JobStatus, STATUS_LABELS } from '../lib/types';
+import { useChoiceSheet } from './ChoiceSheet';
 import { styles } from './StatusPill.styles';
 
 type Props = {
@@ -22,29 +16,20 @@ type Props = {
  * action sheet on iOS and a themed modal sheet on Android.
  */
 export function StatusPill({ status, onChange }: Props) {
-  const [sheetVisible, setSheetVisible] = useState(false);
   const stepIndex = JOB_STATUSES.indexOf(status);
-
-  const open = useCallback(() => {
-    if (Platform.OS === 'ios') {
-      const labels = JOB_STATUSES.map((s) =>
-        s === status ? `${STATUS_LABELS[s]} ✓` : STATUS_LABELS[s]
-      );
-      ActionSheetIOS.showActionSheetWithOptions(
-        {
-          title: 'Ändra status',
-          options: [...labels, 'Avbryt'],
-          cancelButtonIndex: labels.length,
-        },
-        (index) => {
-          const next = JOB_STATUSES[index];
-          if (next && next !== status) onChange(next);
-        }
-      );
-    } else {
-      setSheetVisible(true);
-    }
-  }, [status, onChange]);
+  const choices = useMemo(
+    () =>
+      JOB_STATUSES.map((s) => ({
+        key: s,
+        label: STATUS_LABELS[s],
+        dotColor: statusColors[s],
+        selected: s === status,
+      })),
+    [status]
+  );
+  const { open, sheet } = useChoiceSheet('Ändra status', choices, (next) => {
+    if (next !== status) onChange(next);
+  });
 
   return (
     <View style={styles.row}>
@@ -70,37 +55,7 @@ export function StatusPill({ status, onChange }: Props) {
         ))}
       </View>
 
-      <Modal
-        visible={sheetVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSheetVisible(false)}
-      >
-        <Pressable style={styles.backdrop} onPress={() => setSheetVisible(false)}>
-          <View style={styles.sheet}>
-            <Text style={styles.sheetTitle}>Ändra status</Text>
-            {JOB_STATUSES.map((s) => (
-              <Pressable
-                key={s}
-                onPress={() => {
-                  setSheetVisible(false);
-                  if (s !== status) onChange(s);
-                }}
-                style={({ pressed }) => [
-                  styles.option,
-                  pressed && styles.optionPressed,
-                ]}
-              >
-                <View style={[styles.dot, { backgroundColor: statusColors[s] }]} />
-                <Text style={styles.optionText}>{STATUS_LABELS[s]}</Text>
-                {s === status ? (
-                  <Ionicons name="checkmark" size={17} color={colors.accentLight} />
-                ) : null}
-              </Pressable>
-            ))}
-          </View>
-        </Pressable>
-      </Modal>
+      {sheet}
     </View>
   );
 }

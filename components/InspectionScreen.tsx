@@ -11,7 +11,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -405,7 +404,7 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
       <View
         style={[
           styles.titleRow,
-          { paddingTop: Platform.OS === 'android' ? insets.top + 16 : insets.top + 8 },
+          { paddingTop: insets.top + 16 },
         ]}
       >
         <Text style={styles.title}>Besiktning</Text>

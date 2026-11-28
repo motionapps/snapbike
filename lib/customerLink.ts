@@ -87,7 +87,7 @@ export function changeDeadline(respondedAt: string | null): Date | null {
 export function canAnswerTask(job: CustomerJob, task: Task, now = new Date()): boolean {
   if (!job.inspectionTasks) return false;
   if (job.status === 'in_progress') return !task.approval;
-  if (!['checked_in', 'received', 'inspected', 'awaiting_customer', 'customer_approved'].includes(job.status)) return false;
+  if (!['checked_in', 'received', 'inspected', 'awaiting_part', 'part_arrived', 'awaiting_customer', 'customer_approved'].includes(job.status)) return false;
   const deadline = changeDeadline(job.respondedAt);
   return !deadline || now < deadline;
 }

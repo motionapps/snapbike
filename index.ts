@@ -1,5 +1,6 @@
 import { createElement } from 'react';
 import { registerRootComponent } from 'expo';
+import { AppRegistry, Platform } from 'react-native';
 
 import App from './App';
 import { CustomerView } from './components/CustomerView';
@@ -12,7 +13,22 @@ function Root() {
   return customerToken ? createElement(CustomerView, { token: customerToken }) : createElement(App);
 }
 
-// registerRootComponent calls AppRegistry.registerComponent('main', () => Root);
-// It also ensures that whether you load the app in Expo Go or in a native build,
-// the environment is set up appropriately
-registerRootComponent(Root);
+type EmbedHost = typeof globalThis & {
+  __SNAPBIKE_EMBED__?: boolean;
+  SnapbikeEmbed?: { mount: (el: HTMLElement) => { unmount: () => void } };
+};
+const host = globalThis as EmbedHost;
+
+if (Platform.OS === 'web' && host.__SNAPBIKE_EMBED__) {
+  // Embedded in a host page (BikeOffice): the host owns #root, so instead of
+  // rendering there we expose mount() for the host to call with its own element.
+  AppRegistry.registerComponent('main', () => App);
+  host.SnapbikeEmbed = {
+    mount: (el) => AppRegistry.runApplication('main', { rootTag: el }) as unknown as { unmount: () => void },
+  };
+} else {
+  // registerRootComponent calls AppRegistry.registerComponent('main', () => Root);
+  // It also ensures that whether you load the app in Expo Go or in a native build,
+  // the environment is set up appropriately
+  registerRootComponent(Root);
+}
