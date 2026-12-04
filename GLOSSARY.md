@@ -1,6 +1,6 @@
 # Glossary
 
-Terms used in Snapbike. Code identifiers are English; the app's copy is Swedish.
+Terms used in BikeOffice Service. Code identifiers are English; the app's copy is Swedish.
 
 | Code | App (Swedish) | Meaning |
 | --- | --- | --- |

@@ -8,7 +8,7 @@ export type PartOrderStatus = 'not_delivered' | 'delivered' | 'waiting_for_outbo
 
 export type PartOrder = { id: number; productId: string; status: PartOrderStatus };
 
-/** How Snapbike shows each BikeOffice state. */
+/** How BikeOffice Service shows each BikeOffice state. */
 export type PartState = 'waiting' | 'arrived' | 'handled';
 
 export function partState(status: PartOrderStatus): PartState {
@@ -27,15 +27,15 @@ export const PART_STATE_LABELS: Record<PartState, string> = {
 export async function fetchPartOrders(jobId: string): Promise<Map<string, PartOrder>> {
   const { data, error } = await supabase
     .from('customer_orders')
-    .select('id, snapbike_product_id, status')
-    .eq('snapbike_job_id', jobId);
+    .select('id, service_product_id, status')
+    .eq('service_job_id', jobId);
   if (error) throw new Error(`Kunde inte hämta beställda delar: ${error.message}`);
   const map = new Map<string, PartOrder>();
   for (const row of data ?? []) {
-    if (!row.snapbike_product_id) continue;
-    map.set(row.snapbike_product_id, {
+    if (!row.service_product_id) continue;
+    map.set(row.service_product_id, {
       id: row.id,
-      productId: row.snapbike_product_id,
+      productId: row.service_product_id,
       status: row.status as PartOrderStatus,
     });
   }
@@ -44,7 +44,7 @@ export async function fetchPartOrders(jobId: string): Promise<Map<string, PartOr
 
 /** Creates the customer order for the product; the database moves the job to Väntar på del. */
 export async function markPartWaiting(jobId: string, productId: string, employeeId: string | null): Promise<void> {
-  const { error } = await supabase.rpc('snapbike_mark_part', {
+  const { error } = await supabase.rpc('service_mark_part', {
     job_id: jobId,
     product_id: productId,
     employee_id: employeeId,
@@ -64,7 +64,7 @@ export async function removePartOrder(order: PartOrder): Promise<void> {
       ? supabase.from('customer_orders').delete().eq('id', order.id)
       : supabase
           .from('customer_orders')
-          .update({ snapbike_job_id: null, snapbike_product_id: null })
+          .update({ service_job_id: null, service_product_id: null })
           .eq('id', order.id);
   const { error } = await query;
   if (error) throw new Error(`Kunde inte ta bort väntande del: ${error.message}`);

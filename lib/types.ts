@@ -142,7 +142,7 @@ export type PriceItem = {
   bothPrice?: number;
 };
 
-/** Workshop lifecycle, mirrors the snapbike_job_status enum on Supabase. */
+/** Workshop lifecycle, mirrors the service_job_status enum on Supabase. */
 export const JOB_STATUSES = [
   'booked',
   'checked_in',

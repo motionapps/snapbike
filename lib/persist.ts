@@ -9,7 +9,7 @@ import { ItemKind, JobComments, JobStatus, Task, OrderInfo } from './types';
  * in a crash, even before the debounced Supabase save has gone out.
  */
 
-const KEY = 'snapbike_draft_v2';
+const KEY = 'service_draft_v2';
 
 export type Draft = {
   photoUri: string | null;

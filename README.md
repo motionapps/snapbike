@@ -1,4 +1,4 @@
-# SnapBike
+# BikeOffice Service
 
 Röststyrd verkstadsanteckning för cykelverkstad: fota cykeln, prata in vad som
 behöver göras, och få en prissatt jobblista matchad mot verkstadens prislista.
@@ -15,8 +15,8 @@ behöver göras, och få en prissatt jobblista matchad mot verkstadens prislista
    strukturerad jobblista med exakta priser ur CSV:n samt produktförslag.
 4. **Redigera** – ta bort jobb, lägg till jobb ur prislistan (sökbar lista),
    lägg till/ta bort produkter per jobb. Totalsumma räknas ut löpande.
-5. **Spara** – bilden laddas upp till Supabase Storage (bucket `snapbike`) och
-   listan sparas som en rad i tabellen `snapbike_estimates`.
+5. **Spara** – bilden laddas upp till Supabase Storage (bucket `service`) och
+   listan sparas som en rad i tabellen `service_jobs`.
 
 ## Kom igång
 
@@ -33,9 +33,9 @@ Kamera och mikrofon kräver en riktig enhet (Expo Go fungerar).
 
 Projektet **cykelnatur** (`diwlgaiijdclojyeuvle`, eu-north-1) används:
 
-- Tabell `public.snapbike_estimates` (id, created_at, transcript, jobs jsonb,
+- Tabell `public.service_jobs` (id, created_at, transcript, jobs jsonb,
   image_path, total) med RLS: anon får insert + select.
-- Publik storage-bucket `snapbike` (anon insert, publik läsning).
+- Publik storage-bucket `service` (anon insert, publik läsning).
 
 ## Prislistan
 

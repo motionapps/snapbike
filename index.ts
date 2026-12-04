@@ -14,16 +14,16 @@ function Root() {
 }
 
 type EmbedHost = typeof globalThis & {
-  __SNAPBIKE_EMBED__?: boolean;
-  SnapbikeEmbed?: { mount: (el: HTMLElement) => { unmount: () => void } };
+  __BIKEOFFICE_SERVICE_EMBED__?: boolean;
+  BikeOfficeServiceEmbed?: { mount: (el: HTMLElement) => { unmount: () => void } };
 };
 const host = globalThis as EmbedHost;
 
-if (Platform.OS === 'web' && host.__SNAPBIKE_EMBED__) {
+if (Platform.OS === 'web' && host.__BIKEOFFICE_SERVICE_EMBED__) {
   // Embedded in a host page (BikeOffice): the host owns #root, so instead of
   // rendering there we expose mount() for the host to call with its own element.
   AppRegistry.registerComponent('main', () => App);
-  host.SnapbikeEmbed = {
+  host.BikeOfficeServiceEmbed = {
     mount: (el) => AppRegistry.runApplication('main', { rootTag: el }) as unknown as { unmount: () => void },
   };
 } else {

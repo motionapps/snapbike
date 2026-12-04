@@ -15,7 +15,7 @@ const CRITERIA: Record<ItemKind, string> = {
 /** Jev reads 280–1568 px a side; 1024 px wide keeps a 3:4 photo under that. */
 async function jevJpeg(uri: string): Promise<string> {
   const context = ImageManipulator.manipulate(uri);
-  context.resize({ width: 1024, height: null });
+  context.resize({ width: 1024 });
   const image = await context.renderAsync();
   const result = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.8, base64: true });
   if (!result.base64) throw new Error('Kunde inte förbereda bilden för Jev.');

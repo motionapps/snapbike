@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "SnapBike",
-    "slug": "snapbike",
+    "name": "BikeOffice Service",
+    "slug": "bikeoffice-service",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -9,7 +9,8 @@
     "backgroundColor": "#1F2937",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.lukerobitaille.snapbike"
+      "bundleIdentifier": "com.hermodex.bikeofficeservice",
+      "appleTeamId": "HCFV6HK8YX"
     },
     "android": {
       "adaptiveIcon": {
@@ -33,13 +34,13 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "SnapBike använder mikrofonen för att spela in dina verkstadsanteckningar."
+          "microphonePermission": "BikeOffice Service använder mikrofonen för att spela in dina verkstadsanteckningar."
         }
       ],
       [
         "expo-image-picker",
         {
-          "cameraPermission": "SnapBike använder kameran för att fota cykeln."
+          "cameraPermission": "BikeOffice Service använder kameran för att fota cykeln."
         }
       ],
       "expo-image",

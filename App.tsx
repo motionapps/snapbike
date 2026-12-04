@@ -434,7 +434,7 @@ export default function App() {
   );
 }
 
-/** Login first; only users on the snapbike_staff allowlist reach the app. */
+/** Login first; only users on the service_staff allowlist reach the app. */
 function AuthGate() {
   const { session, loading, signOut } = useAuth();
   const userId = session?.user.id ?? null;
@@ -476,7 +476,7 @@ function AuthGate() {
       <View style={[styles.root, styles.centered]}>
         <StatusBar style="light" />
         <Text style={styles.noAccessText}>
-          {`${session.user.email ?? 'Kontot'} har inte åtkomst till SnapBike.`}
+          {`${session.user.email ?? 'Kontot'} har inte åtkomst till BikeOffice Service.`}
         </Text>
         <Pressable onPress={() => void signOut()} style={styles.signOutButton}>
           <Text style={styles.signOutText}>Logga ut</Text>

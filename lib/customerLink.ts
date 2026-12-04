@@ -55,7 +55,7 @@ export type CustomerJob = {
 };
 
 export async function fetchCustomerJob(token: string): Promise<CustomerJob | null> {
-  const { data, error } = await supabase.rpc('snapbike_customer_job', { token });
+  const { data, error } = await supabase.rpc('service_customer_job', { token });
   if (error) throw new Error(error.message);
   return (data as CustomerJob | null) ?? null;
 }
@@ -64,7 +64,7 @@ export async function sendCustomerResponse(
   token: string,
   approvals: Record<string, 'godkänd' | 'nekad'>
 ): Promise<void> {
-  const { error } = await supabase.rpc('snapbike_customer_respond', { token, approvals });
+  const { error } = await supabase.rpc('service_customer_respond', { token, approvals });
   if (error) {
     throw new Error(
       error.message.includes('locked')
@@ -80,7 +80,7 @@ export function changeDeadline(respondedAt: string | null): Date | null {
 }
 
 /**
- * Whether the customer may answer this task; same rule as snapbike_customer_respond.
+ * Whether the customer may answer this task; same rule as service_customer_respond.
  * Before work starts: any task within the 2 h window. Under arbete: only
  * unanswered tasks (tilläggsorder), without time limit.
  */

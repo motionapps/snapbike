@@ -14,7 +14,7 @@ export type StepEmployees = Record<StepTab, string | null>;
 
 export const EMPTY_STEP_EMPLOYEES: StepEmployees = { note: null, inspect: null, jobList: null };
 
-/** snapbike_jobs column per step. */
+/** service_jobs column per step. */
 export const STEP_EMPLOYEE_COLUMN = {
   note: 'received_by',
   inspect: 'inspected_by',
@@ -52,7 +52,7 @@ export async function fetchStaff(
 export async function lastStepEmployee(step: StepTab): Promise<string | null> {
   const column = STEP_EMPLOYEE_COLUMN[step];
   const { data, error } = await supabase
-    .from('snapbike_jobs')
+    .from('service_jobs')
     .select(column)
     .not(column, 'is', null)
     .order('created_at', { ascending: false })
@@ -64,7 +64,7 @@ export async function lastStepEmployee(step: StepTab): Promise<string | null> {
 
 export async function saveStepEmployee(jobId: string, step: StepTab, employeeId: string): Promise<void> {
   const { error } = await supabase
-    .from('snapbike_jobs')
+    .from('service_jobs')
     .update({ [STEP_EMPLOYEE_COLUMN[step]]: employeeId })
     .eq('id', jobId);
   if (error) throw new Error(`Kunde inte spara mekaniker: ${error.message}`);
@@ -73,7 +73,7 @@ export async function saveStepEmployee(jobId: string, step: StepTab, employeeId:
 /** Who did each step of one job. */
 export async function fetchStepEmployees(jobId: string): Promise<StepEmployees> {
   const { data, error } = await supabase
-    .from('snapbike_jobs')
+    .from('service_jobs')
     .select('received_by, inspected_by, worked_by')
     .eq('id', jobId)
     .maybeSingle();

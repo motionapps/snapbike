@@ -1,11 +1,11 @@
 // Sends a staff message to a customer as SMS through 46elks and stores it in
-// snapbike_messages. Runs with the caller's JWT, so RLS scopes the customer
+// service_messages. Runs with the caller's JWT, so RLS scopes the customer
 // lookup and the insert to the caller's store.
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 /** Alphanumeric sender shown to the customer (max 11 chars, A-Z/0-9). */
-const SENDER = 'Snapbike';
+const SENDER = 'BikeOffice';
 
 const ELKS_USERNAME = Deno.env.get('ELKS_API_USERNAME') ?? '';
 const ELKS_PASSWORD = Deno.env.get('ELKS_API_PASSWORD') ?? '';
@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
   });
 
   const { data: customer, error: customerError } = await supabase
-    .from('snapbike_customer')
+    .from('service_customer')
     .select('phone')
     .eq('id', customerId)
     .maybeSingle();
@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
   }
 
   const { data: message, error: insertError } = await supabase
-    .from('snapbike_messages')
+    .from('service_messages')
     .insert({ customer_id: customerId, direction: 'out', body: text })
     .select('id, created_at, customer_id, direction, body')
     .single();

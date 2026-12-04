@@ -32,11 +32,11 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 });
 
 /**
- * Whether the signed-in login's store is on the snapbike_staff allowlist.
+ * Whether the signed-in login's store is on the service_staff allowlist.
  * An employee login counts through its admin's store.
  */
 export async function isStaff(): Promise<boolean> {
-  const { data, error } = await supabase.rpc('snapbike_is_staff');
+  const { data, error } = await supabase.rpc('service_is_staff');
   if (error) {
     throw new Error(`Kunde inte kontrollera behörighet: ${error.message}`);
   }
@@ -60,7 +60,7 @@ export type JobInput = {
   inspection: InspectionState;
 };
 
-/** Uploads a photo to the snapbike bucket and returns its storage path. */
+/** Uploads a photo to the service bucket and returns its storage path. */
 export async function uploadJobImage(imageUri: string): Promise<string> {
   // The legacy FileSystem API is native-only; on web the picker returns a
   // blob:/data: URL that plain fetch can read.
@@ -75,7 +75,7 @@ export async function uploadJobImage(imageUri: string): Promise<string> {
   }
   const imagePath = `photos/${Date.now()}.jpg`;
   const { error } = await supabase.storage
-    .from('snapbike')
+    .from('service')
     .upload(imagePath, body, { contentType: 'image/jpeg' });
   if (error) {
     throw new Error(`Bilduppladdning misslyckades: ${error.message}`);
@@ -118,7 +118,7 @@ export async function saveJob({
 
   if (!jobId) {
     const { data, error } = await supabase
-      .from('snapbike_jobs')
+      .from('service_jobs')
       .insert({ ...fields, status: 'checked_in' })
       .select('id')
       .single();
@@ -126,10 +126,10 @@ export async function saveJob({
     return data.id as string;
   }
 
-  const { error } = await supabase.from('snapbike_jobs').update(fields).eq('id', jobId);
+  const { error } = await supabase.from('service_jobs').update(fields).eq('id', jobId);
   if (error) throw new Error(`Kunde inte spara: ${error.message}`);
   const { error: statusError } = await supabase
-    .from('snapbike_jobs')
+    .from('service_jobs')
     .update({ status: 'checked_in' })
     .eq('id', jobId)
     .eq('status', 'booked');
@@ -171,13 +171,13 @@ export async function saveCustomer(
   const { data, error } =
     !row.phone && existingId
       ? await supabase
-          .from('snapbike_customer')
+          .from('service_customer')
           .update(row)
           .eq('id', existingId)
           .select('id')
           .single()
       : await supabase
-          .from('snapbike_customer')
+          .from('service_customer')
           .upsert(row, { onConflict: 'auth_user_id,phone' })
           .select('id')
           .single();
@@ -195,7 +195,7 @@ export async function searchCustomers(text: string): Promise<Customer[]> {
   const pattern = `%${term}%`;
   const phonePattern = `%${normalizePhone(term)}%`;
   const { data, error } = await supabase
-    .from('snapbike_customer')
+    .from('service_customer')
     .select('first_name, last_name, phone, email')
     .or(`first_name.ilike.${pattern},last_name.ilike.${pattern},phone.ilike.${phonePattern}`)
     .order('first_name')
@@ -234,8 +234,8 @@ type JobRow = {
 export async function fetchJobs(status?: JobStatus): Promise<Job[]> {
   await pendingStatusWrites;
   let query = supabase
-    .from('snapbike_jobs')
-    .select('id, created_at, transcript, inspection_transcript, customer_comment, mechanic_comment, tasks, inspection_tasks, image_path, total, status, customer:snapbike_customer(first_name, last_name, phone, email), bike, bike_number, inspection, share_token, sent_to_customer_at, customer_responded_at, received_by, inspected_by, worked_by')
+    .from('service_jobs')
+    .select('id, created_at, transcript, inspection_transcript, customer_comment, mechanic_comment, tasks, inspection_tasks, image_path, total, status, customer:service_customer(first_name, last_name, phone, email), bike, bike_number, inspection, share_token, sent_to_customer_at, customer_responded_at, received_by, inspected_by, worked_by')
     .order('created_at', { ascending: false });
   if (status) query = query.eq('status', status);
   const { data, error } = await query;
@@ -268,7 +268,7 @@ export async function fetchJobs(status?: JobStatus): Promise<Job[]> {
 }
 
 /**
- * Changes a job's status via the snapbike_set_status RPC (the anon key
+ * Changes a job's status via the service_set_status RPC (the anon key
  * has no general UPDATE access on the table).
  */
 export async function setJobStatus(
@@ -276,7 +276,7 @@ export async function setJobStatus(
   status: JobStatus
 ): Promise<void> {
   const write = pendingStatusWrites.then(async () => {
-    const { error } = await supabase.rpc('snapbike_set_status', {
+    const { error } = await supabase.rpc('service_set_status', {
       job_id: id,
       new_status: status,
     });
@@ -296,7 +296,7 @@ let pendingStatusWrites: Promise<void> = Promise.resolve();
 export async function fetchJobStatus(id: string): Promise<JobStatus | null> {
   await pendingStatusWrites;
   const { data, error } = await supabase
-    .from('snapbike_jobs')
+    .from('service_jobs')
     .select('status')
     .eq('id', id)
     .maybeSingle();
@@ -318,7 +318,7 @@ export async function fetchJobList(
   id: string
 ): Promise<{ tasks: Task[]; inspectionTasks: Task[]; send: JobListSendState }> {
   const { data, error } = await supabase
-    .from('snapbike_jobs')
+    .from('service_jobs')
     .select('share_token, tasks, inspection_tasks, sent_inspection_tasks, sent_to_customer_at, verbal_approval_at')
     .eq('id', id)
     .single();
@@ -343,7 +343,7 @@ const BEFORE_APPROVED: JobStatus[] = [...BEFORE_INSPECTED, 'inspected', 'awaitin
 
 async function setStatusIfIn(id: string, status: JobStatus, from: JobStatus[]): Promise<void> {
   const { error } = await supabase
-    .from('snapbike_jobs')
+    .from('service_jobs')
     .update({ status })
     .eq('id', id)
     .in('status', from);
@@ -357,7 +357,7 @@ async function setStatusIfIn(id: string, status: JobStatus, from: JobStatus[]): 
 export async function sendJobList(id: string, inspectionTasks: Task[]): Promise<string> {
   const sentAt = new Date().toISOString();
   const { error } = await supabase
-    .from('snapbike_jobs')
+    .from('service_jobs')
     .update({
       inspection_tasks: inspectionTasks,
       sent_inspection_tasks: inspectionTasks,
@@ -383,7 +383,7 @@ export async function approveJobListVerbally(
 ): Promise<string> {
   const approvedAt = new Date().toISOString();
   const { error } = await supabase
-    .from('snapbike_jobs')
+    .from('service_jobs')
     .update({
       inspection_tasks: inspectionTasks,
       sent_inspection_tasks: inspectionTasks,
@@ -400,7 +400,7 @@ export async function approveJobListVerbally(
 /** A recreated Jobblista is unsent again; the customer page stops showing the old one. */
 export async function clearJobListSent(id: string): Promise<void> {
   const { error } = await supabase
-    .from('snapbike_jobs')
+    .from('service_jobs')
     .update({
       sent_inspection_tasks: null,
       sent_to_customer_at: null,
@@ -414,7 +414,7 @@ export async function clearJobListSent(id: string): Promise<void> {
 /** Saves the job's Kundkommentar and Verkstadskommentar. */
 export async function updateJobComments(id: string, comments: JobComments): Promise<void> {
   const { error } = await supabase
-    .from('snapbike_jobs')
+    .from('service_jobs')
     .update({
       customer_comment: comments.customerComment,
       mechanic_comment: comments.mechanicComment,
@@ -427,15 +427,15 @@ export async function updateJobComments(id: string, comments: JobComments): Prom
 
 /** Permanently deletes a job row. */
 export async function deleteJob(id: string): Promise<void> {
-  const { error } = await supabase.from('snapbike_jobs').delete().eq('id', id);
+  const { error } = await supabase.from('service_jobs').delete().eq('id', id);
   if (error) {
     throw new Error(`Kunde inte ta bort jobbet: ${error.message}`);
   }
 }
 
-/** Public URL for a photo in the snapbike bucket. */
+/** Public URL for a photo in the service bucket. */
 export function jobImageUrl(imagePath: string | null): string | null {
   if (!imagePath) return null;
-  return supabase.storage.from('snapbike').getPublicUrl(imagePath).data
+  return supabase.storage.from('service').getPublicUrl(imagePath).data
     .publicUrl;
 }

@@ -1,6 +1,6 @@
 // App-wide authentication context backed by Supabase.
 // Copied from barcode-scanner (email/password only: Google, Apple, account
-// deletion and the email-link deep link are left out; snapbike has no scheme).
+// deletion and the email-link deep link are left out; BikeOffice Service has no scheme).
 //
 // Exposes the current session plus sign-in / sign-up / sign-out helpers. On
 // mount it reads any persisted session from storage (so a previously logged-in

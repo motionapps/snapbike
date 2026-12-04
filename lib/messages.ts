@@ -40,7 +40,7 @@ export async function customerIdByPhone(phone: string): Promise<string | null> {
   const normalized = normalizePhone(phone);
   if (!normalized) return null;
   const { data, error } = await supabase
-    .from('snapbike_customer')
+    .from('service_customer')
     .select('id')
     .eq('phone', normalized)
     .maybeSingle();
@@ -51,7 +51,7 @@ export async function customerIdByPhone(phone: string): Promise<string | null> {
 /** A customer's messages, oldest first. */
 export async function fetchThread(customerId: string): Promise<Message[]> {
   const { data, error } = await supabase
-    .from('snapbike_messages')
+    .from('service_messages')
     .select('id, created_at, customer_id, direction, body')
     .eq('customer_id', customerId)
     .order('created_at', { ascending: true });
@@ -62,8 +62,8 @@ export async function fetchThread(customerId: string): Promise<Message[]> {
 /** All conversations, the one with the latest message first. */
 export async function fetchConversations(): Promise<Conversation[]> {
   const { data, error } = await supabase
-    .from('snapbike_messages')
-    .select('id, created_at, customer_id, direction, body, customer:snapbike_customer(first_name, last_name, phone)')
+    .from('service_messages')
+    .select('id, created_at, customer_id, direction, body, customer:service_customer(first_name, last_name, phone)')
     .order('created_at', { ascending: false })
     .limit(1000);
   if (error) throw new Error(`Kunde inte hämta meddelanden: ${error.message}`);

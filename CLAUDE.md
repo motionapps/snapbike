@@ -8,7 +8,7 @@ User-facing copy, voice prompts, and spoken keyword lists may stay in Swedish, b
 
 # Environment
 
-Snapbike is under development and runs against the BikeOffice **staging** environment: Supabase project `cykelnatur-staging` and the backend at https://staging.api.bikeoffice.se (repo `../bikeoffice-sf-be`). It shares login and accounts with BikeOffice. Larger migrations and backend changes are fine here; there is no production data to protect.
+BikeOffice Service (formerly Snapbike) is under development and runs against the BikeOffice **staging** environment: Supabase project `cykelnatur-staging` and the backend at https://staging.api.bikeoffice.se (repo `../bikeoffice-sf-be`). It shares login and accounts with BikeOffice. Larger migrations and backend changes are fine here; there is no production data to protect.
 
 # Reuse components
 

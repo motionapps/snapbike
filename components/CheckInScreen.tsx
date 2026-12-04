@@ -613,7 +613,7 @@ export function CheckInScreen({ loadRequest }: { loadRequest: LoadRequest | null
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.titleRow}>
-            <Text style={styles.title}>SnapBike</Text>
+            <Text style={styles.title}>BikeOffice Service</Text>
             <Text style={styles.subtitle}>Verkstadsanteckning</Text>
             {transcript || tasks.length > 0 || photoUri || bike ? (
               <Pressable onPress={newOrder} style={styles.newOrder} hitSlop={8}>
