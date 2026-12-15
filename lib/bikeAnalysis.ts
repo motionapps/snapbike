@@ -1,9 +1,4 @@
-import { fetch } from 'expo/fetch';
-
-const OPENAI_KEY = process.env.EXPO_PUBLIC_OPENAI_API_KEY ?? '';
-
-/** OpenAI's smaller GPT-6.2 model: same accuracy as astra on our bike benchmark, ~4x cheaper, ~1.7x faster. */
-const VISION_MODEL = 'gpt-6.2-sol';
+import { callServiceAi } from './bikeofficeApi';
 
 // Same bike data model and options as the prototype (prototype_booking/src/types/bike.ts).
 export const BIKE_TYPE_OPTIONS = [
@@ -113,18 +108,9 @@ type ResponsesOutput = {
  * @param imageBase64 JPEG data as base64 (no data: prefix).
  */
 export async function analyzeBikePhoto(imageBase64: string): Promise<BikeData> {
-  if (!OPENAI_KEY) {
-    throw new Error('EXPO_PUBLIC_OPENAI_API_KEY saknas i .env');
-  }
-
-  const res = await fetch('https://api.openai.com/v1/responses', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${OPENAI_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: VISION_MODEL,
+  const json = await callServiceAi<ResponsesOutput>(
+    'bike-photo',
+    {
       reasoning: { effort: 'low' },
       input: [
         {
@@ -142,15 +128,9 @@ export async function analyzeBikePhoto(imageBase64: string): Promise<BikeData> {
       text: {
         format: { type: 'json_schema', name: 'bike_data', strict: true, schema: BIKE_SCHEMA },
       },
-    }),
-  });
-
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`OpenAI-fel (${res.status}): ${body.slice(0, 200)}`);
-  }
-
-  const json = (await res.json()) as ResponsesOutput;
+    },
+    'OpenAI-fel'
+  );
   const text = json.output
     ?.filter((item) => item.type === 'message')
     .flatMap((item) => item.content ?? [])

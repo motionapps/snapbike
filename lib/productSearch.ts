@@ -1,12 +1,6 @@
 import { firstProductImageUrl } from '@hermodex/shared/shared-helpers/supplier-helpers/supplier_image_url';
-import { supabase } from './supabase';
+import { accessToken, API_URL } from './bikeofficeApi';
 import type { NewProduct, Product } from './types';
-
-/**
- * BikeOffice backend for the same Supabase project the app signs in to:
- * staging.api.bikeoffice.se for staging, api.backoffice.techlara.se for production.
- */
-const API_URL = process.env.EXPO_PUBLIC_BIKEOFFICE_API_URL ?? 'https://staging.api.bikeoffice.se';
 
 export type SearchProduct = {
   articleNumber: string;
@@ -19,11 +13,8 @@ export type SearchProduct = {
 };
 
 async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) throw new Error('Inte inloggad.');
   const res = await fetch(`${API_URL}/api/suppliersearch/search${path}`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${await accessToken()}` },
     signal,
   });
   if (!res.ok) throw new Error(`Produktsök misslyckades (${res.status}).`);

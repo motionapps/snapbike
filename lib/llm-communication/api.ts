@@ -1,5 +1,4 @@
 import { Platform } from 'react-native';
-import { fetch } from 'expo/fetch';
 import { File } from 'expo-file-system';
 
 import {
@@ -9,51 +8,31 @@ import {
 } from '../inspection';
 import { applyProductRules, priceCsvFor, sideLabel } from '../prices';
 import { SERVICE_GUIDE } from '../servicePackage';
+import { callServiceAi } from '../bikeofficeApi';
 import { searchInStock } from '../inStockCache';
 import { productFromSearch, searchProducts, SearchProduct } from '../productSearch';
 import { NewProduct, Task, PriceItem, Side, uid } from '../types';
 
-const OPENAI_KEY = process.env.EXPO_PUBLIC_OPENAI_API_KEY ?? '';
-const ANTHROPIC_KEY = process.env.EXPO_PUBLIC_ANTHROPIC_API_KEY ?? '';
-
-/** Sant när en riktig Whisper-nyckel finns (inte tom/platshållare). */
-export const hasOpenAiKey = OPENAI_KEY.startsWith('sk-');
+/** Transkriberingen körs på BikeOffice-servern, som alltid har nyckeln. */
+export const hasOpenAiKey: boolean = true;
 
 /**
  * Sends a recorded audio file to OpenAI gpt-transcribe and returns the Swedish
  * transcript.
  */
 export async function transcribeAudio(audioUri: string): Promise<string> {
-  if (!OPENAI_KEY) {
-    throw new Error('EXPO_PUBLIC_OPENAI_API_KEY saknas i .env');
-  }
-
   const form = new FormData();
   if (Platform.OS === 'web') {
     // expo-file-system's File class is native-only; on web the recorder
     // yields a blob: URL that we can read with plain fetch.
-    const blob = await (await globalThis.fetch(audioUri)).blob();
+    const blob = await (await fetch(audioUri)).blob();
     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
     form.append('file', blob, `recording.${ext}`);
   } else {
     form.append('file', new File(audioUri) as unknown as Blob, 'recording.m4a');
   }
-  form.append('model', 'gpt-transcribe');
-  // gpt-transcribe takes a `languages` array instead of whisper-1's `language`.
-  form.append('languages[]', 'sv');
 
-  const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${OPENAI_KEY}` },
-    body: form,
-  });
-
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Transkriberingsfel (${res.status}): ${body.slice(0, 200)}`);
-  }
-
-  const json = (await res.json()) as { text: string };
+  const json = await callServiceAi<{ text: string }>('transcribe', form, 'Transkriberingsfel');
   return json.text;
 }
 
@@ -359,24 +338,13 @@ async function runToolLoop(
   finalTool: { name: string },
   errorText: string
 ): Promise<Record<string, unknown>> {
-  if (!ANTHROPIC_KEY) {
-    throw new Error('EXPO_PUBLIC_ANTHROPIC_API_KEY saknas i .env');
-  }
-
   const messages: MessageParam[] = [{ role: 'user', content: userContent }];
 
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
     const lastRoundNext = round + 1 === MAX_TOOL_ROUNDS;
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': ANTHROPIC_KEY,
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true',
-      },
-      body: JSON.stringify({
-        model: 'claude-sonnet-5-5',
+    const json = await callServiceAi<{ content: ContentBlock[] }>(
+      'claude',
+      {
         max_tokens: 4096,
         // Promptcache på den statiska systemprompten (prislista + regler):
         // sökrundorna och efterföljande analyser återanvänder cachen, vilket
@@ -393,15 +361,9 @@ async function runToolLoop(
         // Sonnet 5.5 tillåter inte tvingad tool_choice; sista rundan styrs
         // i stället med en instruktion i föregående meddelande.
         tool_choice: { type: 'auto' },
-      }),
-    });
-
-    if (!res.ok) {
-      const body = await res.text();
-      throw new Error(`Claude-fel (${res.status}): ${body.slice(0, 200)}`);
-    }
-
-    const json = (await res.json()) as { content: ContentBlock[] };
+      },
+      'Claude-fel'
+    );
 
     const final = json.content.find(
       (block) => block.type === 'tool_use' && block.name === finalTool.name
@@ -660,25 +622,14 @@ const VALID_ITEM_IDS = new Set(
 export async function analyzeInspection(
   transcript: string
 ): Promise<InspectionState> {
-  if (!ANTHROPIC_KEY) {
-    throw new Error('EXPO_PUBLIC_ANTHROPIC_API_KEY saknas i .env');
-  }
-
   // Sonnet 5.5 tillåter inte tvingad tool_choice: be om verktyget i prompten
   // och försök en gång till om modellen svarade utan att anropa det.
   const messages: MessageParam[] = [{ role: 'user', content: transcript }];
   let items: ToolInspection['items'];
   for (let attempt = 0; attempt < 2 && !items; attempt++) {
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': ANTHROPIC_KEY,
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true',
-      },
-      body: JSON.stringify({
-        model: 'claude-sonnet-5-5',
+    const json = await callServiceAi<{ content: ContentBlock[] }>(
+      'claude',
+      {
         max_tokens: 1024,
         thinking: { type: 'between_tools' },
         system: [
@@ -691,15 +642,9 @@ export async function analyzeInspection(
         messages,
         tools: [SET_INSPECTION_TOOL],
         tool_choice: { type: 'auto' },
-      }),
-    });
-
-    if (!res.ok) {
-      const body = await res.text();
-      throw new Error(`Claude-fel (${res.status}): ${body.slice(0, 200)}`);
-    }
-
-    const json = (await res.json()) as { content: ContentBlock[] };
+      },
+      'Claude-fel'
+    );
     const toolUse = json.content.find(
       (block) => block.type === 'tool_use' && block.name === 'set_inspection'
     );

@@ -22,8 +22,7 @@ behöver göras, och få en prissatt jobblista matchad mot verkstadens prislista
 
 ```bash
 npm install
-# Fyll i .env (se .env.example) — Supabase-värdena är redan ifyllda,
-# lägg in dina OpenAI- och Anthropic-nycklar.
+# Fyll i .env (se .env.example)
 npx expo start
 ```
 
@@ -43,8 +42,9 @@ Prismodellen ligger i `assets/price-model/`. Hur den fungerar (filer, villkor,
 sidor fram/bak, standardprodukter) och hur `lib/priceModelCsv.ts` regenereras
 står i [`assets/price-model/README.md`](assets/price-model/README.md).
 
-## Obs: API-nycklar i klienten
+## AI-nycklar
 
-`EXPO_PUBLIC_`-nycklarna bäddas in i appbundeln. Det är okej för prototyp/eget
-bruk, men inför produktion bör Whisper- och Claude-anropen flyttas till en
-backend (t.ex. en Supabase Edge Function) så att nycklarna inte skeppas i appen.
+Appen har inga AI-nycklar. Anropen till OpenAI, Claude och Jev går via
+BikeOffice-servern (`/api/service-ai` i `../bikeoffice-sf-be/server`), som har
+nycklarna och kräver inloggning och en rad i `service_staff`. `EXPO_PUBLIC_`-
+variabler bäddas in i appbundeln, så lägg aldrig hemliga nycklar där.
