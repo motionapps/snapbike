@@ -1,9 +1,6 @@
-import { fetch } from 'expo/fetch';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { callServiceAi } from './bikeofficeApi';
+import { toJpeg } from './image';
 import { ItemKind } from './types';
-
-const TYPESAFE_KEY = process.env.EXPO_PUBLIC_TYPESAFE_API_KEY ?? '';
-const JEV_URL = 'https://api.typesafe.ai/v1/systemone';
 
 const CRITERIA: Record<ItemKind, string> = {
   bike: 'A whole bicycle of any kind (city, road, mountain, kids, cargo or electric bike).',
@@ -13,31 +10,16 @@ const CRITERIA: Record<ItemKind, string> = {
 };
 
 /** Jev reads 280–1568 px a side; 1024 px wide keeps a 3:4 photo under that. */
-async function jevJpeg(uri: string): Promise<string> {
-  const context = ImageManipulator.manipulate(uri);
-  context.resize({ width: 1024 });
-  const image = await context.renderAsync();
-  const result = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.8, base64: true });
-  if (!result.base64) throw new Error('Kunde inte förbereda bilden för Jev.');
-  return result.base64;
-}
+const JEV_WIDTH = 1024;
 
 /** Asks Jev whether the photo shows a bike, a loose part, a trolley/pram or something else. */
 export async function classifyItemKind(photoUri: string): Promise<ItemKind> {
-  if (!TYPESAFE_KEY) {
-    throw new Error('EXPO_PUBLIC_TYPESAFE_API_KEY saknas i .env');
-  }
-  const res = await fetch(JEV_URL, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${TYPESAFE_KEY}`,
-      'Content-Type': 'application/json',
-      'TypeSafe-Danger-Zone-Images': 'true',
-    },
-    body: JSON.stringify({
-      model: 'jev-latest',
+  const { base64 } = await toJpeg(photoUri, 0.8, JEV_WIDTH);
+  const data = await callServiceAi<{ answers: { kind: { choice: ItemKind } } }>(
+    'item-kind',
+    {
       state: { photo: 'photo-1' },
-      assets: { 'photo-1': { type: 'image', format: 'jpg', data_base64: await jevJpeg(photoUri) } },
+      assets: { 'photo-1': { type: 'image', format: 'jpg', data_base64: base64 } },
       questions: {
         kind: {
           type: 'choice',
@@ -45,11 +27,8 @@ export async function classifyItemKind(photoUri: string): Promise<ItemKind> {
           criteria: CRITERIA,
         },
       },
-    }),
-  });
-  if (!res.ok) {
-    throw new Error(`Jev-fel (${res.status}): ${(await res.text()).slice(0, 200)}`);
-  }
-  const data = (await res.json()) as { answers: { kind: { choice: ItemKind } } };
+    },
+    'Jev-fel'
+  );
   return data.answers.kind.choice;
 }

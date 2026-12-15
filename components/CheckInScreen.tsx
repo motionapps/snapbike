@@ -20,6 +20,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { analyzeBikePhoto } from '../lib/bikeAnalysis';
 import { EMPTY_STEP_EMPLOYEES } from '../lib/employees';
+import { toJpeg } from '../lib/image';
 import { classifyItemKind } from '../lib/itemKind';
 import {
   emptyRemote,
@@ -251,12 +252,14 @@ export function CheckInScreen({ loadRequest }: { loadRequest: LoadRequest | null
       const draft = await loadDraft();
       if (draft) {
         let photo = draft.photoUri;
-        // The camera photo lives in the cache folder; if the OS has cleared it,
-        // fall back to the uploaded copy.
+        // The camera photo lives in the cache folder, which the OS may clear, and
+        // a web blob: URL dies on reload; then fall back to the uploaded copy.
+        let photoGone = photo?.startsWith('blob:') ?? false;
         if (photo && Platform.OS !== 'web' && photo.startsWith('file:')) {
           const info = await FileSystem.getInfoAsync(photo).catch(() => null);
-          if (!info?.exists) photo = draft.imagePath ? jobImageUrl(draft.imagePath) : null;
+          photoGone = !info?.exists;
         }
+        if (photoGone) photo = draft.imagePath ? jobImageUrl(draft.imagePath) : null;
         remote.current = {
           jobId: draft.order?.bookingId ?? null,
           imagePath: draft.imagePath ?? null,
@@ -402,18 +405,16 @@ export function CheckInScreen({ loadRequest }: { loadRequest: LoadRequest | null
       Alert.alert('Kamera', 'Ge appen tillgång till kameran i Inställningar.');
       return;
     }
-    const result = await ImagePicker.launchCameraAsync({
-      quality: 0.7,
-      base64: true,
-    });
-    if (!result.canceled && result.assets[0]) {
-      const asset = result.assets[0];
-      setPhotoUri(asset.uri);
-      // On web the uri is already a data: URI; use it if base64 is missing.
-      photoBase64.current =
-        asset.base64 ??
-        (asset.uri.startsWith('data:') ? asset.uri.split(',')[1] : null);
-      void runPhotoAnalysis(asset.uri);
+    setError('');
+    try {
+      const result = await ImagePicker.launchCameraAsync({ quality: 1 });
+      if (result.canceled || !result.assets[0]) return;
+      const photo = await toJpeg(result.assets[0].uri, 0.7);
+      setPhotoUri(photo.uri);
+      photoBase64.current = photo.base64;
+      void runPhotoAnalysis(photo.uri);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     }
   }, []);
 
