@@ -148,7 +148,7 @@ export function CurrentBikeBar({
   }
 
   return (
-    <View style={[styles.bar, { backgroundColor: background, paddingTop: Math.max(topInset - ISLAND_CLEARANCE, 0) }]}>
+    <View style={[styles.bar, { backgroundColor: background, paddingTop: Math.max(topInset - ISLAND_CLEARANCE, 6) }]}>
       <Pressable onPress={onPress} style={styles.row}>
         <Ionicons name="bicycle" size={17} color={textColor} />
         {bikeNumber ? (

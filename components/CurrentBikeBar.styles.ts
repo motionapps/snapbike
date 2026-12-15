@@ -15,6 +15,7 @@ export const styles = StyleSheet.create({
     marginLeft: 'auto',
     flexShrink: 1,
     minWidth: 0,
+    maxWidth: '100%',
   },
   compactChip: {
     flexShrink: 1,

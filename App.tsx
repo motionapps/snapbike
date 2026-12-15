@@ -14,6 +14,7 @@ import {
   Platform,
   Pressable,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import {
@@ -55,12 +56,11 @@ import {
   OrderInfo,
   Task,
 } from './lib/types';
-import { webPage } from './lib/webEdge';
+import { WEB_WIDE_MIN_WIDTH, webPage } from './lib/webEdge';
 import { styles } from './App.styles';
 
 type Tab = 'note' | 'inspect' | 'jobList' | 'messages' | 'jobs';
 
-// In the browser the tabs sit on top as a text nav, like BikeOffice's header.
 const IS_WEB = Platform.OS === 'web';
 
 const TABS: { key: Tab; label: string; icon: string; iconActive: string }[] = [
@@ -73,6 +73,9 @@ const TABS: { key: Tab; label: string; icon: string; iconActive: string }[] = [
 
 function Root() {
   const insets = useSafeAreaInsets();
+  // In a wide browser the tabs sit on top as a text nav, like BikeOffice's
+  // header; a narrow one gets the phone's tab bar at the bottom.
+  const topNav = useWindowDimensions().width >= WEB_WIDE_MIN_WIDTH && IS_WEB;
   // 'settings' is browser-only and opened from the cog, not a tab.
   const [tab, setTab] = useState<Tab | 'settings'>('note');
   const [scrollToTop, setScrollToTop] = useState<ScrollToTopRequest>(null);
@@ -235,7 +238,7 @@ function Root() {
       bikeNumber={order.bikeNumber}
       status={currentStatus}
       topInset={IS_WEB ? 0 : insets.top}
-      compact={IS_WEB}
+      compact={topNav || tab === 'settings'}
       onPress={openCurrentJob}
       comments={tab === 'note' || tab === 'inspect' || tab === 'jobList' ? comments : null}
       onOpenComment={(field) =>
@@ -284,7 +287,7 @@ function Root() {
       <View style={[styles.root, webPage]}>
         <StatusBar style="light" />
 
-        {IS_WEB ? (
+        {topNav ? (
           <View style={styles.topNav}>
             {TABS.map((item) => {
               const isActive = tab === item.key;
@@ -368,7 +371,7 @@ function Root() {
         </ScrollToTopContext.Provider>
         </SafeAreaInsetsContext.Provider>
 
-        {IS_WEB ? null : (
+        {topNav ? null : (
         <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom - 22, 6) }]}>
           {TABS.map((item) => {
             const isActive = tab === item.key;
