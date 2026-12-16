@@ -59,6 +59,7 @@ import { webScroll, webScrollContent } from '../lib/webEdge';
 import { AddTaskModal } from './AddTaskModal';
 import { BikeDetails } from './BikeDetails';
 import { BookingPickerModal } from './BookingPickerModal';
+import { ChooseCustomerModal } from './ChooseCustomerModal';
 import { CustomerModal } from './CustomerModal';
 import { CustomerSection } from './CustomerSection';
 import { DoneButton, LockedBanner, StepLock } from './StepDone';
@@ -67,6 +68,7 @@ import { InspectionGuide } from './InspectionGuide';
 import { ManualBikeModal } from './ManualBikeModal';
 import { MicButton, MicPhase } from './MicButton';
 import { PhotoCard } from './PhotoCard';
+import type { ProductChoicePatch } from './ProductChoices';
 import { StepEmployeePicker } from './StepEmployee';
 import { TaskCard } from './TaskCard';
 import { TaskCardGrid } from './TaskCardGrid';
@@ -131,6 +133,7 @@ export function CheckInScreen({
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [showDropIn, setShowDropIn] = useState(false);
   const [showBookings, setShowBookings] = useState(false);
+  const [showChooseCustomer, setShowChooseCustomer] = useState(false);
   const [showManualBike, setShowManualBike] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const restored = useRef(false);
@@ -517,14 +520,14 @@ export function CheckInScreen({
       setTranscriptOpen(true);
 
       setPhase('analyzing');
-      const newTasks = await analyzeTranscript(text, prices);
+      const newTasks = await analyzeTranscript(text, prices, bike?.bike ?? null);
       setTasks((current) => [...current, ...newTasks]);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setPhase('idle');
     }
-  }, [recorder, useWebSpeech, prices]);
+  }, [recorder, useWebSpeech, prices, bike]);
 
   const findTask = useCallback((taskId: string) => tasks.find((task) => task.id === taskId), [tasks]);
   const replaceTask = useCallback(
@@ -535,6 +538,7 @@ export function CheckInScreen({
   const { voiceEditId, toggleTaskVoice, voiceStateFor } = useTaskVoiceEdit({
     recorder,
     prices,
+    bike: bike?.bike ?? null,
     findTask,
     onRefined: replaceTask,
     onError: setError,
@@ -591,6 +595,12 @@ export function CheckInScreen({
     );
   }, []);
 
+  const changeChoices = useCallback((taskId: string, patch: ProductChoicePatch) => {
+    setTasks((current) =>
+      current.map((task) => (task.id === taskId ? { ...task, ...patch } : task))
+    );
+  }, []);
+
   const setSide = useCallback((taskId: string, side: Side) => {
     setTasks((current) =>
       current.map((task) => (task.id === taskId ? setTaskSide(task, side) : task))
@@ -626,7 +636,7 @@ export function CheckInScreen({
         >
           <View style={styles.titleRow}>
             <Text style={styles.title}>BikeOffice Service</Text>
-            <Text style={styles.subtitle}>Verkstadsanteckning</Text>
+            <Text style={styles.subtitle}>Mottagning</Text>
             {transcript || tasks.length > 0 || photoUri || bike ? (
               <Pressable onPress={newOrder} style={styles.newOrder} hitSlop={8}>
                 <Ionicons name="add" size={15} color={colors.textSoft} />
@@ -734,6 +744,7 @@ export function CheckInScreen({
                       onAddProduct={addProduct}
                       onRemoveProduct={removeProduct}
                       onUpdateProduct={updateProduct}
+                      onChangeChoices={changeChoices}
                       voiceState={voiceStateFor(task.id)}
                       onVoiceEdit={toggleTaskVoice}
                       onSetSide={setSide}
@@ -767,7 +778,11 @@ export function CheckInScreen({
 
           </StepLock>
 
-          <DoneButton tab="note" alignRight />
+          <DoneButton
+            tab="note"
+            alignRight
+            onMissingCustomer={() => setShowChooseCustomer(true)}
+          />
 
           {saveStatus === 'error' ? (
             <Pressable onPress={retrySave} style={styles.saveStatus}>
@@ -792,6 +807,12 @@ export function CheckInScreen({
         initialBikeNumber={order.bikeNumber}
         onClose={() => setShowDropIn(false)}
         onSave={saveDropIn}
+      />
+      <ChooseCustomerModal
+        visible={showChooseCustomer}
+        onClose={() => setShowChooseCustomer(false)}
+        onImportBooking={() => setShowBookings(true)}
+        onDropIn={() => setShowDropIn(true)}
       />
       <BookingPickerModal
         visible={showBookings}

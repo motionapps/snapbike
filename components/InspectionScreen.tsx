@@ -352,7 +352,7 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
     setMicError('');
     setCreatingTasks(true);
     try {
-      const newTasks = await tasksFromInspection(issues, inspectionTranscript, prices, tasks);
+      const newTasks = await tasksFromInspection(issues, inspectionTranscript, prices, bike, tasks);
       // A recreated list is unsent again.
       if (order.bookingId) await clearJobListSent(order.bookingId);
       setJobListSend((current) =>
@@ -366,7 +366,7 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
     } finally {
       setCreatingTasks(false);
     }
-  }, [issues, inspectionTranscript, prices, tasks, order.bookingId, setInspectionTasks, setJobListSend, setInspectionDone, goToJobList]);
+  }, [issues, inspectionTranscript, prices, bike, tasks, order.bookingId, setInspectionTasks, setJobListSend, setInspectionDone, goToJobList]);
 
   const createTasks = useCallback(async () => {
     // Klar needs to know who did the inspection; Avbryt in the picker stops here.

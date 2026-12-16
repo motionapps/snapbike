@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { colors, radius, statusColors, fontSize, fonts } from '../lib/theme';
+import { colors, radius, fontSize, fonts } from '../lib/theme';
 
 export const styles = StyleSheet.create({
   cardRejected: {
@@ -142,18 +142,6 @@ export const styles = StyleSheet.create({
     fontSize: fontSize.body,
     fontFamily: fonts.regular,
     color: colors.textSecondary,
-  },
-  productMeta: {
-    color: colors.textFaint,
-    fontSize: fontSize.small, fontFamily: fonts.regular,
-  },
-  inStock: {
-    color: colors.success,
-    fontFamily: fonts.semiBold,
-  },
-  orderItem: {
-    color: statusColors.inspected,
-    fontFamily: fonts.semiBold,
   },
   categoryRow: {
     flexDirection: 'row',

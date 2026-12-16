@@ -19,6 +19,7 @@ const LABELS: Record<string, string> = {
   'roller brake': 'Rullbroms',
   'mechanical rim': 'Fälgbroms',
   'foot brake': 'Fotbroms',
+  other: 'Övrigt',
 };
 
 /** The Swedish label of a bike option value; unknown values are shown as is. */

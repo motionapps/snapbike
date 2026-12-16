@@ -23,6 +23,7 @@ import {
   NewProduct,
   Task,
   approvedTotal,
+  hasOpenChoices,
   jobTotal,
   splitJobList,
   taskTotal,
@@ -37,6 +38,7 @@ import { DoneButton, LockedBanner, StepLock, useSetStepDone, useStepLocked } fro
 import { useStaff } from './StaffProvider';
 import { StepEmployeePicker, useEnsureStepEmployee } from './StepEmployee';
 import { ChecklistRow, TaskDetailModal } from './TaskChecklist';
+import type { ProductChoicePatch } from './ProductChoices';
 import { ProductLine } from './ProductDetail';
 import { TaskCard } from './TaskCard';
 import { TaskCardGrid } from './TaskCardGrid';
@@ -152,9 +154,9 @@ export function JobListScreen({ active }: { active: boolean }) {
   const openTask =
     [...tasks, ...inspectionTasks].find((task) => task.id === openTaskId) ?? null;
 
-  // Checklist changes (done, note) don't touch the customer's approval.
+  // Checklist changes (done, note, picked product) don't touch the customer's approval.
   const patchTask = useCallback(
-    (taskId: string, patch: Pick<Task, 'done' | 'note'>) => {
+    (taskId: string, patch: Pick<Task, 'done' | 'note'> | ProductChoicePatch) => {
       const apply = (list: Task[]) =>
         list.map((task) => (task.id === taskId ? { ...task, ...patch } : task));
       setInspectionTasks(apply);
@@ -172,6 +174,7 @@ export function JobListScreen({ active }: { active: boolean }) {
         key={task.id}
         task={task}
         onSetDone={(done) => patchTask(task.id, { done })}
+        onChangeChoices={(patch) => patchTask(task.id, patch)}
         onOpen={() => setOpenTaskId(task.id)}
       />
     );
@@ -221,6 +224,12 @@ export function JobListScreen({ active }: { active: boolean }) {
     [changeTask]
   );
 
+  const changeChoices = useCallback(
+    (taskId: string, patch: ProductChoicePatch) =>
+      changeTask(taskId, (task) => ({ ...task, ...patch })),
+    [changeTask]
+  );
+
   const setSide = useCallback(
     (taskId: string, side: Side) => changeTask(taskId, (task) => setTaskSide(task, side)),
     [changeTask]
@@ -250,6 +259,7 @@ export function JobListScreen({ active }: { active: boolean }) {
   const { toggleTaskVoice, voiceStateFor } = useTaskVoiceEdit({
     recorder,
     prices,
+    bike,
     findTask,
     onRefined: replaceTask,
     onError: setError,
@@ -274,6 +284,8 @@ export function JobListScreen({ active }: { active: boolean }) {
         ...task,
         products: task.products.filter((p) => p.id !== productId),
       })),
+    onChangeChoices: (taskId: string, patch: ProductChoicePatch) =>
+      changeReceptionTask(taskId, (task) => ({ ...task, ...patch })),
   };
 
   const setApproval = useCallback(
@@ -367,6 +379,8 @@ export function JobListScreen({ active }: { active: boolean }) {
     if (jobListSend) setPreviewToken(jobListSend.shareToken);
   };
 
+  // The customer sees both lists, so every part must be picked before sending.
+  const openChoices = hasOpenChoices([...tasks, ...inspectionTasks]);
   const split = splitJobList(inspectionTasks);
   const renderTask = (task: Task) =>
     checklist ? (
@@ -381,6 +395,7 @@ export function JobListScreen({ active }: { active: boolean }) {
         onAddProduct={addProduct}
         onRemoveProduct={removeProduct}
         onUpdateProduct={updateProduct}
+        onChangeChoices={changeChoices}
         onSetApproval={sent ? setApproval : undefined}
         onSetSide={setSide}
         voiceState={voiceStateFor(task.id)}
@@ -502,13 +517,21 @@ export function JobListScreen({ active }: { active: boolean }) {
         {inspectionTasks.length > 0 ? (
           <View style={styles.actions}>
             {busy ? <ActivityIndicator color={colors.textSecondary} /> : null}
+            {openChoices && (changed || !sent) ? (
+              <View style={styles.errorBox}>
+                <Ionicons name="warning-outline" size={16} color={colors.danger} />
+                <Text style={styles.errorText}>
+                  Välj komponent på alla jobb innan jobblistan kan skickas eller godkännas.
+                </Text>
+              </View>
+            ) : null}
             {changed ? (
               <>
-                <PrimaryButton label="Skicka igen" icon="send" disabled={busy} fit onPress={send} />
+                <PrimaryButton label="Skicka igen" icon="send" disabled={busy || openChoices} fit onPress={send} />
                 <SecondaryButton
                   label="Muntligt godkänt av kund"
                   icon="call-outline"
-                  disabled={busy}
+                  disabled={busy || openChoices}
                   fit
                   onPress={approveVerbally}
                 />
@@ -528,7 +551,7 @@ export function JobListScreen({ active }: { active: boolean }) {
                   <PrimaryButton
                     label={jobId ? 'Skicka till kund' : 'Sparar…'}
                     icon="send"
-                    disabled={busy || !jobListSend}
+                    disabled={busy || !jobListSend || openChoices}
                     onPress={send}
                   />
                 </View>

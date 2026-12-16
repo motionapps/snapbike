@@ -68,6 +68,17 @@ export const styles = StyleSheet.create({
   cellOnTop: {
     zIndex: 1,
   },
+  manualHeading: {
+    marginTop: 8,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 4,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    color: colors.textFaint,
+    fontSize: fontSize.small,
+    fontFamily: fonts.semiBold,
+  },
   row: {
     flexGrow: 1,
     minHeight: 52,

@@ -15,8 +15,11 @@ import {
   BRAKE_FRONT_OPTIONS,
   BikeData,
   COMMON_COLORS,
+  ELECTRIC_SYSTEM_OPTIONS,
   GEAR_BACK_OPTIONS,
+  GEAR_COUNT_OPTIONS,
   GEAR_FRONT_OPTIONS,
+  GEAR_SYSTEM_OPTIONS,
 } from '../lib/bikeAnalysis';
 import { BIKE_BRANDS } from '../lib/bikeBrands';
 import { bikeLabel } from '../lib/bikeLabels';
@@ -75,6 +78,7 @@ type Field =
       options: readonly string[];
       /** How the dropdown behaves; default list. */
       mode?: DropdownMode;
+      /** '' = not chosen yet. */
       get: (bike: Bike) => string;
       set: (bike: Bike, value: string) => Bike;
     }
@@ -166,6 +170,31 @@ const FIELDS: Field[] = [
     set: (b, v) => ({ ...b, electric: v }),
   },
 ];
+
+// Never filled in by the photo analysis; they help the AI find the right parts.
+const MANUAL_FIELDS: Field[] = [
+  {
+    label: 'Antal växlar',
+    kind: 'options',
+    options: GEAR_COUNT_OPTIONS,
+    get: (b) => String(b.gear_count ?? ''),
+    set: (b, v) => ({ ...b, gear_count: Number(v) }),
+  },
+  {
+    label: 'Växelsystem',
+    kind: 'options',
+    options: GEAR_SYSTEM_OPTIONS,
+    get: (b) => b.gear_system ?? '',
+    set: (b, v) => ({ ...b, gear_system: v as Bike['gear_system'] }),
+  },
+];
+const ELECTRIC_SYSTEM_FIELD: Field = {
+  label: 'Elsystem',
+  kind: 'options',
+  options: ELECTRIC_SYSTEM_OPTIONS,
+  get: (b) => b.electric_system ?? '',
+  set: (b, v) => ({ ...b, electric_system: v as Bike['electric_system'] }),
+};
 
 /** Footer under the bike photo: "Mer information" that expands to the analysis. */
 export function BikeDetails({ state, onRetry, onChange, onEdit, expandNonce }: Props) {
@@ -316,33 +345,41 @@ export function BikeFieldRows({ bike, onChange }: RowsProps) {
     leading: <Swatch value={option} />,
   }));
 
+  const renderFields = (fields: Field[]) =>
+    fields.map((field, index) => (
+      <View
+        key={field.label}
+        style={[
+          styles.cell,
+          { width: cellWidth ?? '100%' },
+          // Above the cells after it, so its suggestions float over them.
+          field.kind === 'text' && styles.cellOnTop,
+        ]}
+      >
+        <FieldRow
+          field={field}
+          bike={bike}
+          divider={index >= columns}
+          stacked={stacked}
+          onChange={onChange}
+          onOpen={setDropdown}
+          readOnly={readOnly}
+        />
+      </View>
+    ));
+
   return (
     <>
       <View
-        style={[styles.grid, { columnGap }]}
+        // Above the manual section too, for the same suggestions.
+        style={[styles.grid, styles.cellOnTop, { columnGap }]}
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       >
-        {FIELDS.map((field, index) => (
-          <View
-            key={field.label}
-            style={[
-              styles.cell,
-              { width: cellWidth ?? '100%' },
-              // Above the cells after it, so its suggestions float over them.
-              field.kind === 'text' && styles.cellOnTop,
-            ]}
-          >
-            <FieldRow
-              field={field}
-              bike={bike}
-              divider={index >= columns}
-              stacked={stacked}
-              onChange={onChange}
-              onOpen={setDropdown}
-              readOnly={readOnly}
-            />
-          </View>
-        ))}
+        {renderFields(FIELDS)}
+      </View>
+      <Text style={styles.manualHeading}>Fylls i manuellt</Text>
+      <View style={[styles.grid, { columnGap }]}>
+        {renderFields(bike.electric ? [...MANUAL_FIELDS, ELECTRIC_SYSTEM_FIELD] : MANUAL_FIELDS)}
       </View>
       <OptionDropdown
         anchor={dropdown?.anchor ?? null}
@@ -413,7 +450,10 @@ function FieldRow({ field, bike, divider, stacked, readOnly, onChange, onOpen }:
     );
   };
 
-  const value = field.kind === 'boolean' ? yesNo(field.get(bike)) : label(field.get(bike));
+  const value =
+    field.kind === 'boolean'
+      ? yesNo(field.get(bike))
+      : label(field.get(bike)) || (readOnly ? '–' : 'Välj');
 
   return (
     <Pressable

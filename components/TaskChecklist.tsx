@@ -15,6 +15,7 @@ import {
 import { colors } from '../lib/theme';
 import { Task, productTotal, taskTotal } from '../lib/types';
 import { CategoryCard } from './CategoryCard';
+import { ProductChoicePatch, ProductChoices } from './ProductChoices';
 import { ProductLine } from './ProductDetail';
 import { styles } from './TaskChecklist.styles';
 import { webPage, webScroll, webScrollContent } from '../lib/webEdge';
@@ -32,10 +33,12 @@ const SWIPE_THRESHOLD = 80;
 export function ChecklistRow({
   task,
   onSetDone,
+  onChangeChoices,
   onOpen,
 }: {
   task: Task;
   onSetDone: (done: boolean) => void;
+  onChangeChoices: (patch: ProductChoicePatch) => void;
   onOpen: () => void;
 }) {
   const dx = useRef(new Animated.Value(0)).current;
@@ -91,6 +94,7 @@ export function ChecklistRow({
                   <Text style={[styles.rowProduct, done && styles.rowTextDone]}>{product.name}</Text>
                 </ProductLine>
               ))}
+              <ProductChoices task={task} onChange={onChangeChoices} />
               {task.note ? (
                 <Text style={styles.rowNote} numberOfLines={1}>
                   {task.note}

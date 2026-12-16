@@ -28,6 +28,9 @@ kort och entydigt.
   hjul, barnvagn osv.). `price` är ett valfritt fast styckpris. `auto=true`
   läggs alltid till (Standardslang vid Byt slang); `auto=false` föreslås bara
   vid behov (däck och slang vid Byt däck, Eker vid hjulriktning).
+  Undantag i koden (`forBike` i `lib/prices.ts`): har cykeln utvändig växel bak
+  och fler än 1 växel valt gäller inte standardprodukterna för Byt kedja
+  (enpetare); AI:n söker då en kedja för cykelns antal växlar och växelsystem.
 - `packages.csv` – servicepaket; `covers` listar `part.action` som ingår.
 - `add_ons.csv` – tillägg (Elcykel, Lådcykel, Express …).
 - `requirements.csv` – `part_id, action_id, requires, message`. Krav som del +

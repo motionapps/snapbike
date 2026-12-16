@@ -25,12 +25,23 @@ export type Product = {
 /** A product before it gets an id in a task. */
 export type NewProduct = Omit<Product, 'id'>;
 
+/** A part where several products fit; staff picks one, which moves to the task's products. */
+export type ProductChoice = {
+  id: string;
+  /** What the options are for, e.g. "Kedja". */
+  part: string;
+  /** Best match first. */
+  options: Product[];
+};
+
 export type Task = {
   id: string;
   title: string;
   category: string;
   price: number;
   products: Product[];
+  /** Parts still to be picked; not in the total, and the Jobblista can't be sent until they are. */
+  productChoices?: ProductChoice[];
   /** 'kritisk' = trafikfarligt/måste åtgärdas innan cykeln kan användas. */
   severity?: 'kritisk' | 'normal';
   /** Kundens beslut per åtgärd; undefined = ej beslutat än. */
@@ -242,6 +253,11 @@ export function uid(): string {
 
 export function taskTotal(task: Task): number {
   return task.price + task.products.reduce((p, prod) => p + productTotal(prod), 0);
+}
+
+/** Whether a task the customer hasn't denied still has a part to pick. */
+export function hasOpenChoices(tasks: Task[]): boolean {
+  return tasks.some((task) => task.approval !== 'nekad' && !!task.productChoices?.length);
 }
 
 /** Unit price × quantity. */

@@ -9,20 +9,16 @@ import {
 } from 'react-native';
 import { confirmDestructive } from '../lib/confirm';
 import { colors } from '../lib/theme';
-import { NewProduct, Side, Task, Product, taskTotal } from '../lib/types';
+import { NewProduct, Side, Task, taskTotal } from '../lib/types';
 import { BikeData } from '../lib/bikeAnalysis';
 import { needsSide, sideLabel, standardProductsFor, taskWarnings } from '../lib/prices';
 import { AddProductModal } from './AddProductModal';
 import { FitPressable } from './FitPressable';
 import { ProductLine } from './ProductDetail';
 import { CategoryCard } from './CategoryCard';
+import { ProductChoicePatch, ProductChoices } from './ProductChoices';
+import { ProductMeta } from './ProductMeta';
 import { styles } from './TaskCard.styles';
-
-const PRODUCT_LABELS: Record<NonNullable<Product['label']>, string> = {
-  samma: 'Samma modell',
-  likvärdig: 'Likvärdigt alternativ',
-  billigare: 'Billigare alternativ',
-};
 
 type Props = {
   task: Task;
@@ -30,6 +26,8 @@ type Props = {
   onAddProduct: (taskId: string, product: NewProduct) => void;
   onRemoveProduct: (taskId: string, productId: string) => void;
   onUpdateProduct: (taskId: string, productId: string, price: number) => void;
+  /** A product alternative was picked, removed or added. */
+  onChangeChoices: (taskId: string, patch: ProductChoicePatch) => void;
   /** Röstredigering av jobbet: 'recording' = spelar in, 'processing' = AI:n jobbar. */
   voiceState?: 'recording' | 'processing';
   onVoiceEdit?: (taskId: string) => void;
@@ -49,6 +47,7 @@ export function TaskCard({
   onAddProduct,
   onRemoveProduct,
   onUpdateProduct,
+  onChangeChoices,
   voiceState,
   onVoiceEdit,
   onSetApproval,
@@ -165,17 +164,7 @@ export function TaskCard({
               {product.quantity ? `${product.quantity} st ` : ''}
               {product.name}
             </Text>
-            {product.label || product.stock !== undefined ? (
-              <Text style={styles.productMeta}>
-                {product.label ? PRODUCT_LABELS[product.label] : null}
-                {product.label && product.stock !== undefined ? ' · ' : null}
-                {product.stock !== undefined ? (
-                  <Text style={product.stock > 0 ? styles.inStock : styles.orderItem}>
-                    {product.stock > 0 ? 'I lager' : 'Beställningsvara'}
-                  </Text>
-                ) : null}
-              </Text>
-            ) : null}
+            <ProductMeta product={product} />
           </ProductLine>
           {editingId === product.id ? (
             <TextInput
@@ -213,6 +202,8 @@ export function TaskCard({
           )}
         </View>
       ))}
+
+      <ProductChoices task={task} onChange={(patch) => onChangeChoices(task.id, patch)} />
 
       {task.products.length > 0 ? (
         <View style={styles.totalRow}>

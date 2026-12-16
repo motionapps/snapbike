@@ -1,10 +1,10 @@
-part_id,action_id,product,quantity,price,auto
-tube,replace,,1,100,true
-wheel,align,Eker,1,33,true
-brake_pads,replace,B05s,1,149,true
-brake_cable,replace,Bromsvajer,1,69,true
-chain,replace,Kedja enpetare,1,169,true
-chain,replace,Kugg,1,99,true
-tire,replace,Scwalbe Maraton Plus,1,699,false
-tire,replace,Scwalbe Maraton,1,599,false
-tire,replace,Scwalbe Road cruiser,1,399,false
+part_id,action_id,product,quantity,price,auto,conditions
+tube,replace,,1,100,true,
+wheel,align,Eker,1,33,true,
+brake_pads,replace,B05s,1,149,true,
+brake_cable,replace,Bromsvajer,1,69,true,
+chain,replace,Kedja enpetare,1,169,true,gears=hub
+chain,replace,Krans,1,99,true,gears=hub
+tire,replace,Scwalbe Maraton Plus,1,699,false,bike_type=standard|hybrid
+tire,replace,Scwalbe Maraton,1,599,false,bike_type=standard|hybrid
+tire,replace,Scwalbe Road cruiser,1,399,false,bike_type=standard|hybrid

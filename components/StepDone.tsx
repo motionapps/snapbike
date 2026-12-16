@@ -69,7 +69,16 @@ export function useSetStepDone(tab: StepTab) {
 /** Klar / Lås upp at the bottom of a tab: moves the job's status on or back. */
 /** Mottagning also gets "Mottagen och besiktigad", which finishes Besiktning too. */
 /** alignRight: on wider screens the fitted buttons sit at the right edge instead of centred. */
-export function DoneButton({ tab, alignRight = false }: { tab: StepTab; alignRight?: boolean }) {
+/** onMissingCustomer: called instead of finishing the step when the job has no customer. */
+export function DoneButton({
+  tab,
+  alignRight = false,
+  onMissingCustomer,
+}: {
+  tab: StepTab;
+  alignRight?: boolean;
+  onMissingCustomer?: () => void;
+}) {
   const { order, goToInspection, goToJobList } = useOrderContext();
   const [error, setError] = useState('');
   const done = useStepLocked(tab);
@@ -78,6 +87,9 @@ export function DoneButton({ tab, alignRight = false }: { tab: StepTab; alignRig
   const ensureStepEmployee = useEnsureStepEmployee(tab);
   const ensureInspectionEmployee = useEnsureStepEmployee('inspect');
   const jobId = order.bookingId;
+  const warnCustomer = !done && !order.customer ? onMissingCustomer : undefined;
+  // The warning also shows before the job has been saved.
+  const disabled = !jobId && !warnCustomer;
   const isPhone = useWindowDimensions().width < PHONE_MAX_WIDTH;
 
   const toggle = async () => {
@@ -102,14 +114,18 @@ export function DoneButton({ tab, alignRight = false }: { tab: StepTab; alignRig
     <FitPressable
       onPress={() => {
         setError('');
+        if (warnCustomer) {
+          warnCustomer();
+          return;
+        }
         action().catch((err) => setError(err instanceof Error ? err.message : String(err)));
       }}
-      disabled={!jobId}
+      disabled={disabled}
       style={({ pressed }) => [
         styles.button,
         isPhone && styles.buttonPhone,
         primary ? styles.buttonPrimary : styles.buttonSecondary,
-        !jobId && styles.buttonDisabled,
+        disabled && styles.buttonDisabled,
         pressed && styles.buttonPressed,
       ]}
     >

@@ -41,6 +41,11 @@ export const BRAKE_FRONT_OPTIONS = [
 ] as const;
 export const BRAKE_BACK_OPTIONS = [...BRAKE_FRONT_OPTIONS, 'foot brake'] as const;
 
+// Picked by hand, never by the photo analysis: hard to tell from a picture.
+export const GEAR_COUNT_OPTIONS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'] as const;
+export const GEAR_SYSTEM_OPTIONS = ['Shimano', 'Sram', 'other'] as const;
+export const ELECTRIC_SYSTEM_OPTIONS = ['Bosch', 'Ananda', 'Bafang', 'Shimano'] as const;
+
 export type BikeData = {
   bike: {
     brand: string;
@@ -56,6 +61,11 @@ export type BikeData = {
     };
     dampers: { front: boolean; back: boolean };
     electric: boolean;
+    /** The manual fields; unset until staff picks them. */
+    gear_count?: number;
+    gear_system?: (typeof GEAR_SYSTEM_OPTIONS)[number];
+    /** Only applies when electric. */
+    electric_system?: (typeof ELECTRIC_SYSTEM_OPTIONS)[number];
   };
 };
 

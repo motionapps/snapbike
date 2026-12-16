@@ -8,10 +8,12 @@ import {
 } from '../inspection';
 import { applyProductRules, priceCsvFor, sideLabel } from '../prices';
 import { SERVICE_GUIDE } from '../servicePackage';
+import { BikeData } from '../bikeAnalysis';
+import { bikeLabel } from '../bikeLabels';
 import { callServiceAi } from '../bikeofficeApi';
 import { searchInStock } from '../inStockCache';
 import { productFromSearch, searchProducts, SearchProduct } from '../productSearch';
-import { NewProduct, Task, PriceItem, Side, uid } from '../types';
+import { NewProduct, Product, Task, PriceItem, Side, uid } from '../types';
 
 /** Transkriberingen körs på BikeOffice-servern, som alltid har nyckeln. */
 export const hasOpenAiKey: boolean = true;
@@ -42,7 +44,8 @@ const SEARCH_STOCK_TOOL = {
     'Sök reservdelar: först bland butikens lagervaror, och om inget finns i ' +
     'lager i leverantörernas katalog (beställningsvaror). Returnerar namn, ' +
     'artikelnummer, pris (kr) och lagersaldo (1 = i lager, 0 = beställningsvara). Använd ' +
-    'bara när mekanikern nämnt ett produktnamn eller en typ/specifikation. Sök med få, ' +
+    'bara när mekanikern nämnt ett produktnamn eller en typ/specifikation, eller när ' +
+    'cykelns växlar eller elsystem är angivna. Sök med få, ' +
     'centrala ord (t.ex. "kedja sram force", "gp5000 25", "bromsbelägg shimano"). ' +
     'Gör en ny sökning med andra ord bara om den första inte gav någon rimlig träff.',
   input_schema: {
@@ -55,6 +58,41 @@ const SEARCH_STOCK_TOOL = {
     },
     required: ['query'],
   },
+};
+
+const PRODUCT_ITEM_SCHEMA = {
+  type: 'object',
+  properties: {
+    name: {
+      type: 'string',
+      description: 'Exakt namn från lagerlistan.',
+    },
+    price: {
+      type: 'number',
+      description: 'Exakt pris (kr) från lagerlistan, 0 om okänt.',
+    },
+    articleNumber: {
+      type: 'string',
+      description: 'Exakt artikelnummer från lagerlistan.',
+    },
+    stock: {
+      type: 'number',
+      description: 'Lagersaldo från sökresultatet (1 = i lager, 0 = beställningsvara).',
+    },
+    quantity: {
+      type: 'number',
+      description: 'Antal enligt prislistans Produkter-kolumn (t.ex. 2 för "2 st"), annars 1.',
+    },
+    label: {
+      type: 'string',
+      enum: ['samma', 'likvärdig', 'billigare'],
+      description:
+        '"samma" = samma märke/modell som kundens del, ' +
+        '"likvärdig" = likvärdigt alternativ från annat märke, ' +
+        '"billigare" = enklare/billigare alternativ.',
+    },
+  },
+  required: ['name', 'price'],
 };
 
 const JOB_ITEM_SCHEMA = {
@@ -83,42 +121,26 @@ const JOB_ITEM_SCHEMA = {
     products: {
       type: 'array',
       description:
-        'Produktförslag för jobbet, från lagersökningarna. Tom lista om ' +
-        'mekanikern inte nämnt produktnamn eller typ. Först bästa träffen, ' +
-        'därefter högst 1–2 alternativ ur samma sökresultat.',
+        'Produkter som säkert är rätt för jobbet, från lagersökningarna: högst ' +
+        'en per del. Passar flera läggs de i productChoices i stället. Tom lista om inga.',
+      items: PRODUCT_ITEM_SCHEMA,
+    },
+    productChoices: {
+      type: 'array',
+      description:
+        'En post per del där flera produkter kan passa; personalen väljer själv. ' +
+        'Utelämna om inga.',
       items: {
         type: 'object',
         properties: {
-          name: {
-            type: 'string',
-            description: 'Exakt namn från lagerlistan.',
-          },
-          price: {
-            type: 'number',
-            description: 'Exakt pris (kr) från lagerlistan, 0 om okänt.',
-          },
-          articleNumber: {
-            type: 'string',
-            description: 'Exakt artikelnummer från lagerlistan.',
-          },
-          stock: {
-            type: 'number',
-            description: 'Lagersaldo från sökresultatet (1 = i lager, 0 = beställningsvara).',
-          },
-          quantity: {
-            type: 'number',
-            description: 'Antal enligt prislistans Produkter-kolumn (t.ex. 2 för "2 st"), annars 1.',
-          },
-          label: {
-            type: 'string',
-            enum: ['samma', 'likvärdig', 'billigare'],
-            description:
-              '"samma" = samma märke/modell som kundens del, ' +
-              '"likvärdig" = likvärdigt alternativ från annat märke, ' +
-              '"billigare" = enklare/billigare alternativ.',
+          part: { type: 'string', description: 'Delen det gäller, t.ex. "Kedja".' },
+          options: {
+            type: 'array',
+            description: 'De 2–6 produkter som passar bäst, bästa först.',
+            items: PRODUCT_ITEM_SCHEMA,
           },
         },
-        required: ['name', 'price'],
+        required: ['part', 'options'],
       },
     },
     side: {
@@ -187,6 +209,7 @@ type ToolTask = {
   price: number;
   severity?: 'kritisk' | 'normal';
   products: ToolProduct[];
+  productChoices?: { part: string; options: ToolProduct[] }[];
   side?: 'fram' | 'bak' | 'fram+bak';
   inspectionItemIds?: string[];
 };
@@ -226,10 +249,30 @@ const WHEEL_RULES =
   'side: "fram", "bak" eller "fram+bak" (båda = ETT jobb, inte två). ' +
   'Priset för sidan räknas ut av appen.';
 
+const CHOICE_RULES =
+  'FLERA ALTERNATIV: Är exakt en produkt en självklar träff för delen, lägg den i ' +
+  'products. Kan flera produkter passa (t.ex. flera modeller som alla är ' +
+  'Shimano 12-delade kedjor), välj INTE åt personalen: lägg ingen av dem i ' +
+  'products utan gör EN post i productChoices för delen med de 2–6 bästa, ' +
+  'bästa först. Samma del får aldrig finnas i både products och productChoices.';
+
+const BIKE_RULES =
+  'CYKELNS VÄXLAR OCH ELSYSTEM: Anges antal växlar, växelsystem eller elsystem ' +
+  'för cykeln räknas det som en specifikation. Sök då delar till jobb som byter ' +
+  'drivlinedelar (kedja, kassett, växel, växelreglage) även om mekanikern inte ' +
+  'nämnt någon produkt, och ta med växelsystemets namn och antalet växlar i ' +
+  'sökningen (t.ex. "kedja shimano 12"). Föreslå BARA delar för exakt det ' +
+  'antalet växlar och det systemet: 12 växlar och Shimano → endast Shimano ' +
+  '12-delade kedjor och kassetter. Växelsystem "Övrigt" = sök utan ' +
+  'systemnamn. Vid navväxel gäller antalet växlarna i navet, inte kedjan. ' +
+  'Elsystemet gäller på samma sätt elcykelns delar (motor, batteri, laddare, ' +
+  'display). Säger mekanikern något annat gäller det mekanikern säger.';
+
 const PRODUCT_RULES =
   'PRODUKTREGEL: Prislistans kolumn Produkter styr produktförslagen. "nej" = ' +
   'föreslå INGA produkter för jobbet (tom lista). "ja" = föreslå produkter ' +
-  'bara när mekanikern nämnt produktnamn eller typ/specifikation. Annars listar kolumnen jobbets standardprodukter ' +
+  'bara när mekanikern nämnt produktnamn eller typ/specifikation, eller när cykelns ' +
+  'växlar/elsystem avgör vilken del som passar. Annars listar kolumnen jobbets standardprodukter ' +
   '(t.ex. "2 st Schwalbe Marathon | ..."): föreslå då ENDAST dem och ange antalet ' +
   'som quantity. "läggs till automatiskt" = appen lägger till den själv: ta inte ' +
   'med den och sök inte efter den. "bara vid behov" ' +
@@ -255,16 +298,20 @@ const systemPrompt = (prices: PriceItem[]) =>
   'PRODUKTFÖRSLAG: Föreslå produkter och använd search_stock BARA när ' +
   'mekanikern nämner ett produktnamn (märke/modell, t.ex. "Shimano Deore", ' +
   '"GP5000") eller en typ/specifikation som räcker för en rimlig matchning ' +
-  '(t.ex. "12-delad kedja", "delad kedja", "däck 42-622"). Nämns inget sådant ' +
+  '(t.ex. "12-delad kedja", "delad kedja", "däck 42-622"), eller när cykelns ' +
+  'växlar eller elsystem är angivna (se nedan). Finns inget sådant ' +
   'för ett jobb: sök inte och lämna produktlistan tom. När något nämns: sök ' +
-  'en gång per del och föreslå bästa träffen med exakt namn, pris, ' +
+  'en gång per del och föreslå det som passar med exakt namn, pris, ' +
   'artikelnummer och lagersaldo från sökresultatet. Matcha det som nämnts ' +
-  '(Shimano → Shimano, 12-delad → 12-delad). Högst 1–2 alternativ ' +
-  '(likvärdig/billigare), och bara ur samma sökresultat: gör inga extra ' +
-  'sökningar för alternativ. Föreslå i första hand varor med lagersaldo > 0; ' +
+  '(Shimano → Shimano, 12-delad → 12-delad). Ta alternativ bara ur samma ' +
+  'sökresultat: gör inga extra sökningar för alternativ. Föreslå i första hand varor med lagersaldo > 0; ' +
   'finns inget passande i lager, ta med bästa träffen ändå (lagersaldo 0 ' +
   'visas som beställningsvara). Ger sökningen ingen rimlig träff: inga ' +
   'produktförslag för jobbet.\n\n' +
+  CHOICE_RULES +
+  '\n\n' +
+  BIKE_RULES +
+  '\n\n' +
   WHEEL_RULES +
   '\n\n' +
   PRODUCT_RULES +
@@ -283,7 +330,12 @@ const refinePrompt = (prices: PriceItem[]) =>
   'exakt mot prislistan nedan). När instruktionen gäller delar – t.ex. andra ' +
   'märken, en annan däckbredd, eller att kontrollera lagersaldo – använd ' +
   'search_stock och ange exakta namn, priser, artikelnummer och lagersaldon ' +
-  'från sökresultaten. Behåll allt som instruktionen inte berör oförändrat.\n\n' +
+  'från sökresultaten. Jobbets productChoices är delar där personalen ännu inte ' +
+  'valt; returnera dem oförändrade om instruktionen inte gäller dem. Behåll allt som instruktionen inte berör oförändrat.\n\n' +
+  CHOICE_RULES +
+  '\n\n' +
+  BIKE_RULES +
+  '\n\n' +
   WHEEL_RULES +
   '\n\n' +
   PRODUCT_RULES +
@@ -403,17 +455,33 @@ async function runToolLoop(
   throw new Error(errorText);
 }
 
+/** The bike's hand-picked gear and electric system for the prompt, ending in a blank line; '' if none. */
+function bikeSystemText(bike: BikeData['bike'] | null): string {
+  if (!bike) return '';
+  const electricSystem = bike.electric ? bike.electric_system : undefined;
+  if (!bike.gear_count && !bike.gear_system && !electricSystem) return '';
+  return [
+    'Cykelns växlar och elsystem (valt av personalen):',
+    `- Växeltyp bak: ${bikeLabel(bike.gears.back)}`,
+    ...(bike.gear_count ? [`- Antal växlar: ${bike.gear_count}`] : []),
+    ...(bike.gear_system ? [`- Växelsystem: ${bikeLabel(bike.gear_system)}`] : []),
+    ...(electricSystem ? [`- Elsystem: ${electricSystem}`] : []),
+    '\n',
+  ].join('\n');
+}
+
 /**
  * Analyserar besiktningstranskriptet och returnerar en prissatt jobblista
  * med lagermatchade produktförslag.
  */
 export async function analyzeTranscript(
   transcript: string,
-  prices: PriceItem[]
+  prices: PriceItem[],
+  bike: BikeData['bike'] | null
 ): Promise<Task[]> {
   const input = (await runToolLoop(
     systemPrompt(prices),
-    transcript,
+    bikeSystemText(bike) + transcript,
     JOB_LIST_TOOL,
     'Claude returnerade ingen jobblista.'
   )) as { tasks?: ToolTask[] };
@@ -421,7 +489,7 @@ export async function analyzeTranscript(
   if (!input.tasks) {
     throw new Error('Claude returnerade ingen jobblista.');
   }
-  return input.tasks.map((task) => applyProductRules(mapTask(task)));
+  return input.tasks.map((task) => taskFromTool(task, bike));
 }
 
 /**
@@ -433,6 +501,7 @@ export async function tasksFromInspection(
   issues: { itemId: string; section: string; title: string; note: string }[],
   transcript: string,
   prices: PriceItem[],
+  bike: BikeData['bike'] | null,
   /** Tasks already agreed at Mottagning; remarks they cover are skipped. */
   intakeTasks: Task[] = []
 ): Promise<Task[]> {
@@ -461,7 +530,7 @@ export async function tasksFromInspection(
       transcript.trim()
     );
   }
-  return analyzeTranscript(parts.join('\n'), prices);
+  return analyzeTranscript(parts.join('\n'), prices, bike);
 }
 
 /**
@@ -471,10 +540,12 @@ export async function tasksFromInspection(
 export async function refineTask(
   task: Task,
   instruction: string,
-  prices: PriceItem[]
+  prices: PriceItem[],
+  bike: BikeData['bike'] | null
 ): Promise<Task> {
   // Products kept as they were may not be searched again; keep their details.
-  task.products.forEach(({ id: _id, ...product }) => {
+  const choices = task.productChoices ?? [];
+  [...task.products, ...choices.flatMap((choice) => choice.options)].forEach(({ id: _id, ...product }) => {
     if (product.articleNumber) hitByArticle.set(product.articleNumber, product);
   });
   const payload = JSON.stringify({
@@ -484,13 +555,10 @@ export async function refineTask(
       price: task.price,
       severity: task.severity,
       side: task.side ? sideLabel(task.side) : undefined,
-      products: task.products.map((product) => ({
-        name: product.name,
-        price: product.price,
-        articleNumber: product.articleNumber,
-        stock: product.stock,
-        label: product.label,
-        quantity: product.quantity,
+      products: task.products.map(toToolProduct),
+      productChoices: choices.map(({ part, options }) => ({
+        part,
+        options: options.map(toToolProduct),
       })),
     },
     instruktion: instruction,
@@ -498,7 +566,7 @@ export async function refineTask(
 
   const input = (await runToolLoop(
     refinePrompt(prices),
-    payload,
+    bikeSystemText(bike) + payload,
     UPDATE_JOB_TOOL,
     'Claude returnerade inget uppdaterat jobb.'
   )) as { task?: ToolTask };
@@ -506,13 +574,53 @@ export async function refineTask(
   if (!input.task) {
     throw new Error('Claude returnerade inget uppdaterat jobb.');
   }
-  const refined = applyProductRules(mapTask(input.task));
+  const refined = taskFromTool(input.task, bike);
   return {
     ...refined,
     id: task.id,
     // A new side moves the task to that wheel's inspection items.
     inspectionItemIds:
       refined.side && refined.side !== task.side ? refined.inspectionItemIds : task.inspectionItemIds,
+  };
+}
+
+const toToolProduct = (product: Product): ToolProduct => ({
+  name: product.name,
+  price: product.price,
+  articleNumber: product.articleNumber,
+  stock: product.stock,
+  label: product.label,
+  quantity: product.quantity,
+});
+
+function mapProduct(product: ToolProduct): Product {
+  const hit = product.articleNumber ? hitByArticle.get(product.articleNumber) : undefined;
+  return {
+    id: uid(),
+    name: product.name,
+    price: product.price,
+    articleNumber: product.articleNumber,
+    stock: product.stock,
+    label: product.label,
+    quantity: product.quantity && product.quantity > 1 ? product.quantity : undefined,
+    ean: hit?.ean,
+    supplier: hit?.supplier,
+    hasImage: hit?.hasImage,
+  };
+}
+
+/** The AI's task with the price model enforced; a choice with one option left is no choice. */
+function taskFromTool(toolTask: ToolTask, bike: BikeData['bike'] | null): Task {
+  const task = applyProductRules(mapTask(toolTask), bike);
+  const choices = task.productChoices ?? [];
+  const open = choices.filter((choice) => choice.options.length > 1);
+  return {
+    ...task,
+    products: [
+      ...task.products,
+      ...choices.flatMap((choice) => (choice.options.length === 1 ? choice.options : [])),
+    ],
+    productChoices: open.length > 0 ? open : undefined,
   };
 }
 
@@ -527,21 +635,12 @@ function mapTask(task: ToolTask): Task {
     inspectionItemIds: (task.inspectionItemIds ?? []).filter((id) =>
       VALID_ITEM_IDS.has(id)
     ),
-    products: (task.products ?? []).map((product) => {
-      const hit = product.articleNumber ? hitByArticle.get(product.articleNumber) : undefined;
-      return {
-        id: uid(),
-        name: product.name,
-        price: product.price,
-        articleNumber: product.articleNumber,
-        stock: product.stock,
-        label: product.label,
-        quantity: product.quantity && product.quantity > 1 ? product.quantity : undefined,
-        ean: hit?.ean,
-        supplier: hit?.supplier,
-        hasImage: hit?.hasImage,
-      };
-    }),
+    products: (task.products ?? []).map(mapProduct),
+    productChoices: (task.productChoices ?? []).map(({ part, options }) => ({
+      id: uid(),
+      part,
+      options: (options ?? []).map(mapProduct),
+    })),
   };
 }
 

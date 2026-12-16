@@ -233,6 +233,17 @@ function fitsBike(item: PriceItem, bike: BikeData['bike']): boolean {
   return true;
 }
 
+/**
+ * The standard chain is single speed, so it is left out on a derailleur bike
+ * with more than one gear; the AI looks up a chain for that gear count instead.
+ */
+function forBike(item: PriceItem, bike: BikeData['bike'] | null): PriceItem {
+  const geared = bike?.gears.back === 'external' && (bike.gear_count ?? 0) > 1;
+  return geared && item.partId === 'chain' && item.actionId === 'replace'
+    ? { ...item, standardProducts: [] }
+    : item;
+}
+
 /** A bike type picked by hand; unset fields don't filter. */
 export type BikeProfile = {
   gears?: 'hub' | 'external';
@@ -292,7 +303,7 @@ export function pricesFor(kind: ItemKind | null, bike: BikeData['bike'] | null):
     case 'bike':
       return PRICE_LIST.filter(
         (item) => !item.conditions.item && (!bike || fitsBike(item, bike))
-      );
+      ).map((item) => forBike(item, bike));
   }
 }
 
@@ -374,9 +385,10 @@ export function taskFromPriceItem(item: PriceItem): Task {
  * its quantity, unless the AI set one). Inspection ids the AI didn't give come
  * from the part.
  */
-export function applyProductRules(task: Task): Task {
-  const item = itemForTask(task);
-  if (!item) return task;
+export function applyProductRules(task: Task, bike: BikeData['bike'] | null = null): Task {
+  const row = itemForTask(task);
+  if (!row) return task;
+  const item = forBike(row, bike);
   // A sided row's side sets its title, price and inspection items; other rows have none.
   const side = item.bothPrice !== undefined ? task.side : undefined;
   const base: Task = {
@@ -392,7 +404,7 @@ export function applyProductRules(task: Task): Task {
         ? task.inspectionItemIds
         : inspectionItemIdsFor(item),
   };
-  if (!item.hasProduct) return { ...base, products: [] };
+  if (!item.hasProduct) return { ...base, products: [], productChoices: undefined };
   const standard = item.standardProducts;
   if (standard.length === 0) return base;
 
@@ -406,7 +418,7 @@ export function applyProductRules(task: Task): Task {
       .sort((x, y) => words(y.name).length - words(x.name).length)
       .find((p) => words(p.name).every((w) => nameWords.has(w)));
   };
-  const products = task.products.flatMap((product) => {
+  const applyStandard = (product: Product): Product[] => {
     const std = match(product.name);
     if (!std) return [product];
     // The auto ones are added below, so the AI's copy is dropped.
@@ -418,8 +430,15 @@ export function applyProductRules(task: Task): Task {
         price: std.price ?? product.price,
       },
     ];
-  });
-  return { ...base, products: [...autoProducts(item, side), ...products] };
+  };
+  return {
+    ...base,
+    products: [...autoProducts(item, side), ...task.products.flatMap(applyStandard)],
+    productChoices: task.productChoices?.map((choice) => ({
+      ...choice,
+      options: choice.options.flatMap(applyStandard),
+    })),
+  };
 }
 
 /** Sets a task's side (fram/bak/fram+bak) and reprices it. */
