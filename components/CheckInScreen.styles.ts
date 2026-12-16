@@ -101,6 +101,11 @@ export const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontStyle: 'italic',
   },
+  transcriptWaitText: {
+    fontSize: fontSize.body,
+    fontFamily: fonts.regular,
+    color: colors.text,
+  },
   tasksSection: {
     gap: 12,
   },

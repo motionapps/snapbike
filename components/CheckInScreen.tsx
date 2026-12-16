@@ -70,6 +70,7 @@ import { PhotoCard } from './PhotoCard';
 import { StepEmployeePicker } from './StepEmployee';
 import { TaskCard } from './TaskCard';
 import { TaskCardGrid } from './TaskCardGrid';
+import { WaveText } from './WaveText';
 import { styles } from './CheckInScreen.styles';
 
 const ITEM_KIND_LABELS: Record<ItemKind, string> = {
@@ -370,6 +371,7 @@ export function CheckInScreen({
     setItemKind(null);
     setBikeAnalysis({ status: 'idle' });
     setTranscript('');
+    setTranscriptOpen(false);
     setTasks([]);
     setInspectionTasks([]);
     setJobListSend(null);
@@ -512,6 +514,7 @@ export function CheckInScreen({
       }
       // Tasks are added to the job, so the spoken text is added too.
       setTranscript((current) => `${current} ${text}`.trim());
+      setTranscriptOpen(true);
 
       setPhase('analyzing');
       const newTasks = await analyzeTranscript(text, prices);
@@ -711,6 +714,9 @@ export function CheckInScreen({
               </Pressable>
               {transcriptOpen ? (
                 <Text style={styles.transcriptText}>{transcript}</Text>
+              ) : null}
+              {phase === 'analyzing' ? (
+                <WaveText text="Väljer arbeten…" style={styles.transcriptWaitText} />
               ) : null}
             </View>
           ) : null}

@@ -24,6 +24,11 @@ export const styles = StyleSheet.create({
   wrapRight: {
     alignSelf: 'flex-end',
   },
+  buttonRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 10,
+  },
   button: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -33,10 +38,15 @@ export const styles = StyleSheet.create({
     borderCurve: 'continuous',
     paddingVertical: 14,
   },
-  buttonDone: {
+  // Phones: the buttons share the full width.
+  buttonPhone: {
+    flex: 1,
+    paddingHorizontal: 10,
+  },
+  buttonPrimary: {
     backgroundColor: colors.accent,
   },
-  buttonUnlock: {
+  buttonSecondary: {
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -47,13 +57,15 @@ export const styles = StyleSheet.create({
     opacity: 0.7,
   },
   text: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontSize: fontSize.emphasis,
     fontFamily: fonts.bold,
   },
-  textDone: {
+  textPrimary: {
     color: colors.onAccent,
   },
-  textUnlock: {
+  textSecondary: {
     color: colors.text,
   },
   error: {

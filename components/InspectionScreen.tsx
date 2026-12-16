@@ -53,7 +53,7 @@ import { DoneButton, LockedBanner, StepLock, useSetStepDone, useStepLocked } fro
 import { StepEmployeePicker, useEnsureStepEmployee } from './StepEmployee';
 import { WaveText } from './WaveText';
 import { styles } from './InspectionScreen.styles';
-import { webGrid, webHalf, webScroll, webScrollContent } from '../lib/webEdge';
+import { webScroll, webScrollContent } from '../lib/webEdge';
 import { FitPressable } from './FitPressable';
 
 /** How the inspection works, behind the info button. Constant so the modal doesn't reset on render. */
@@ -346,16 +346,13 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
   const ensureStepEmployee = useEnsureStepEmployee('inspect');
 
   // Klar, skapa jobblista: make the Jobblista from the remarks, mark
-  // Besiktning Klar and jump to the Jobblista tab.
+  // Besiktning Klar and jump to the Jobblista tab. No new tasks means the
+  // Mottagning tasks already cover every remark.
   const runCreateTasks = useCallback(async () => {
     setMicError('');
     setCreatingTasks(true);
     try {
       const newTasks = await tasksFromInspection(issues, inspectionTranscript, prices, tasks);
-      if (newTasks.length === 0) {
-        setMicError('Alla anmärkningar täcks redan av det som avtalades vid mottagningen.');
-        return;
-      }
       // A recreated list is unsent again.
       if (order.bookingId) await clearJobListSent(order.bookingId);
       setJobListSend((current) =>
@@ -506,7 +503,6 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
                   ) : null}
                 </View>
 
-                <View style={webGrid}>
                 {section.items.map((item) => {
                   const result = results[item.id];
                   const imageUri = inspectionImageUrl(item.id, item.title);
@@ -534,7 +530,7 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
                     />
                   );
                   return (
-                    <View key={item.id} style={[styles.itemCard, webHalf]}>
+                    <View key={item.id} style={styles.itemCard}>
                       <View style={styles.itemRow}>
                         <Pressable
                           onPress={() => setPreviewUri(imageUri)}
@@ -600,7 +596,6 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
                     </View>
                   );
                 })}
-                </View>
 
                 {!sectionDone ? (
                   <FitPressable

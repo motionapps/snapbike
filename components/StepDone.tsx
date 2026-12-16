@@ -67,53 +67,67 @@ export function useSetStepDone(tab: StepTab) {
 }
 
 /** Klar / Lås upp at the bottom of a tab: moves the job's status on or back. */
-/** alignRight: on wider screens the fitted button sits at the right edge instead of centred. */
+/** Mottagning also gets "Mottagen och besiktigad", which finishes Besiktning too. */
+/** alignRight: on wider screens the fitted buttons sit at the right edge instead of centred. */
 export function DoneButton({ tab, alignRight = false }: { tab: StepTab; alignRight?: boolean }) {
   const { order, goToInspection, goToJobList } = useOrderContext();
   const [error, setError] = useState('');
   const done = useStepLocked(tab);
   const setStepDone = useSetStepDone(tab);
+  const setInspectionDone = useSetStepDone('inspect');
   const ensureStepEmployee = useEnsureStepEmployee(tab);
+  const ensureInspectionEmployee = useEnsureStepEmployee('inspect');
   const jobId = order.bookingId;
-  const { width } = useWindowDimensions();
+  const isPhone = useWindowDimensions().width < PHONE_MAX_WIDTH;
 
   const toggle = async () => {
-    setError('');
-    try {
-      // Klar needs to know who did the step; Avbryt in the picker stops here.
-      if (!done && !(await ensureStepEmployee())) return;
-      // Klar moves on to the next step: Mottagning → Besiktning → Jobblista.
-      if (!done) {
-        if (tab === 'note') goToInspection();
-        if (tab === 'inspect') goToJobList();
-      }
-      await setStepDone(!done);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+    // Klar needs to know who did the step; Avbryt in the picker stops here.
+    if (!done && !(await ensureStepEmployee())) return;
+    // Klar moves on to the next step: Mottagning → Besiktning → Jobblista.
+    if (!done) {
+      if (tab === 'note') goToInspection();
+      if (tab === 'inspect') goToJobList();
     }
+    await setStepDone(!done);
   };
 
+  // The inspected status comes after received, so it finishes both steps.
+  const finishWithInspection = async () => {
+    if (!(await ensureStepEmployee()) || !(await ensureInspectionEmployee())) return;
+    goToJobList();
+    await setInspectionDone(true);
+  };
+
+  const renderButton = (label: string, icon: 'checkmark' | 'lock-open-outline', primary: boolean, action: () => Promise<void>) => (
+    <FitPressable
+      onPress={() => {
+        setError('');
+        action().catch((err) => setError(err instanceof Error ? err.message : String(err)));
+      }}
+      disabled={!jobId}
+      style={({ pressed }) => [
+        styles.button,
+        isPhone && styles.buttonPhone,
+        primary ? styles.buttonPrimary : styles.buttonSecondary,
+        !jobId && styles.buttonDisabled,
+        pressed && styles.buttonPressed,
+      ]}
+    >
+      <Ionicons name={icon} size={18} color={primary ? colors.onAccent : colors.text} />
+      <Text style={[styles.text, primary ? styles.textPrimary : styles.textSecondary]}>{label}</Text>
+    </FitPressable>
+  );
+
   return (
-    <View style={[styles.wrap, alignRight && width >= PHONE_MAX_WIDTH && styles.wrapRight]}>
-      <FitPressable
-        onPress={() => void toggle()}
-        disabled={!jobId}
-        style={({ pressed }) => [
-          styles.button,
-          done ? styles.buttonUnlock : styles.buttonDone,
-          !jobId && styles.buttonDisabled,
-          pressed && styles.buttonPressed,
-        ]}
-      >
-        <Ionicons
-          name={done ? 'lock-open-outline' : 'checkmark'}
-          size={18}
-          color={done ? colors.text : colors.onAccent}
-        />
-        <Text style={[styles.text, done ? styles.textUnlock : styles.textDone]}>
-          {done ? 'Lås upp' : 'Klar'}
-        </Text>
-      </FitPressable>
+    <View style={[styles.wrap, alignRight && !isPhone && styles.wrapRight]}>
+      <View style={styles.buttonRow}>
+        {tab === 'note' && !done
+          ? renderButton('Mottagen och besiktigad', 'checkmark', false, finishWithInspection)
+          : null}
+        {done
+          ? renderButton('Lås upp', 'lock-open-outline', false, toggle)
+          : renderButton(tab === 'note' ? 'Mottagning klar' : 'Klar', 'checkmark', true, toggle)}
+      </View>
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>
   );

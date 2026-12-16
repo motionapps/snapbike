@@ -30,10 +30,3 @@ export const webScroll = IS_WEB
 
 /** On that scroll view's contentContainerStyle: puts the margins back. */
 export const webScrollContent = IS_WEB ? { marginHorizontal: WIDE_EDGE } : null;
-
-/** Wide browser: cards two per row; a lone card still takes only half the row. */
-const GRID_GAP = 10;
-export const webGrid = IS_WEB
-  ? { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: GRID_GAP }
-  : { gap: GRID_GAP };
-export const webHalf = IS_WEB ? { width: `clamp(50% - ${GRID_GAP / 2}px, ${IF_NARROW}, 100%)` as never } : null;
