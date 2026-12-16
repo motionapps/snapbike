@@ -43,6 +43,7 @@ import { LoadRequest } from './lib/jobSnapshot';
 import { STEP_STATUS, StepTab, stepDone } from './lib/jobSteps';
 import { OrderContext } from './lib/orderContext';
 import { pricesFor } from './lib/prices';
+import { JobRef, Page, parsePath, Router, useAppRouter } from './lib/router';
 import { ScrollToTopContext, ScrollToTopRequest } from './lib/scrollToTop';
 import { fetchJobStatus, isStaff } from './lib/supabase';
 import { readTabSession, writeTabSession } from './lib/tabSession';
@@ -58,10 +59,11 @@ import {
   OrderInfo,
   Task,
 } from './lib/types';
+import { useRouteSync } from './lib/useRouteSync';
 import { WEB_WIDE_MIN_WIDTH, webPage } from './lib/webEdge';
 import { styles } from './App.styles';
 
-type Tab = 'note' | 'inspect' | 'jobList' | 'messages' | 'jobs';
+type Tab = Exclude<Page, 'settings'>;
 
 const IS_WEB = Platform.OS === 'web';
 
@@ -75,20 +77,22 @@ const TABS: { key: Tab; label: string; icon: string; iconActive: string }[] = [
 
 const PAGE_KEY = 'service_page';
 
-/** The page this browser tab showed before a reload. */
-function initialPage(): Tab | 'settings' {
+/** The page in the URL, else the one this browser tab showed last. */
+function initialPage(path: string): Page {
+  const { page } = parsePath(path);
+  if (page) return page;
   const saved = readTabSession(PAGE_KEY);
   if (saved === 'settings') return saved;
   return TABS.find((item) => item.key === saved)?.key ?? 'note';
 }
 
-function Root() {
+function Root({ router }: { router: Router }) {
   const insets = useSafeAreaInsets();
   // In a wide browser the tabs sit on top as a text nav, like BikeOffice's
   // header; a narrow one gets the phone's tab bar at the bottom.
   const topNav = useWindowDimensions().width >= WEB_WIDE_MIN_WIDTH && IS_WEB;
   // 'settings' is browser-only and opened from the cog, not a tab.
-  const [tab, setTab] = useState<Tab | 'settings'>(initialPage);
+  const [tab, setTab] = useState<Page>(() => initialPage(router.path));
   useEffect(() => writeTabSession(PAGE_KEY, tab), [tab]);
   const [scrollToTop, setScrollToTop] = useState<ScrollToTopRequest>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -218,10 +222,23 @@ function Root() {
   }, []);
 
   // Tapping the bike bar: show the current job in the Jobb tab.
-  const [openJobRequest, setOpenJobRequest] = useState<{ id: string; nonce: number } | null>(null);
+  const [openJobRequest, setOpenJobRequest] = useState<{ id: string | null; nonce: number } | null>(null);
   const openCurrentJob = useCallback(() => {
     if (order.bookingId) setOpenJobRequest({ id: order.bookingId, nonce: Date.now() });
   }, [order.bookingId]);
+
+  const [openJob, setOpenJob] = useState<JobRef | null | undefined>(undefined);
+  const [draftRestored, setDraftRestored] = useState(false);
+  useRouteSync({
+    router,
+    page: tab,
+    setPage: setTab,
+    currentJob: order.bookingId ? { id: order.bookingId, bikeNumber: order.bikeNumber } : null,
+    openJob,
+    ready: draftRestored,
+    loadJob: selectBike,
+    showJob: (id) => setOpenJobRequest({ id, nonce: Date.now() }),
+  });
 
   // A deleted job can't stay the current bike.
   const jobDeleted = useCallback(
@@ -349,7 +366,7 @@ function Root() {
 
           <Animated.View style={[styles.page, { opacity: pageFade }]}>
           <View style={[styles.page, tab !== 'note' && styles.pageHidden]}>
-            <CheckInScreen loadRequest={loadRequest} />
+            <CheckInScreen loadRequest={loadRequest} onRestored={() => setDraftRestored(true)} />
           </View>
           <View style={[styles.page, tab !== 'inspect' && styles.pageHidden]}>
             <InspectionScreen scrollReset={inspectionScrollReset} />
@@ -372,6 +389,7 @@ function Root() {
               onNewJob={startNewJob}
               onJobDeleted={jobDeleted}
               openRequest={openJobRequest}
+              onOpenJobChange={setOpenJob}
             />
           </View>
           {IS_WEB && tab === 'settings' ? <SettingsScreen headerRight={hasCurrentBike ? currentBikeBar : null} /> : null}
@@ -427,7 +445,9 @@ function Root() {
   );
 }
 
-export default function App() {
+/** router: the host page's own, when embedded in BikeOffice. */
+export default function App({ router }: { router?: Router }) {
+  const appRouter = useAppRouter();
   const [fontsLoaded, fontError] = useFonts({
     IBMPlexSans_400Regular,
     IBMPlexSans_600SemiBold,
@@ -440,14 +460,14 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <AuthGate />
+        <AuthGate router={router ?? appRouter} />
       </AuthProvider>
     </SafeAreaProvider>
   );
 }
 
 /** Login first; only users on the service_staff allowlist reach the app. */
-function AuthGate() {
+function AuthGate({ router }: { router: Router }) {
   const { session, loading, signOut } = useAuth();
   const userId = session?.user.id ?? null;
   const [staff, setStaff] = useState<boolean | null>(null);
@@ -498,7 +518,7 @@ function AuthGate() {
   }
   return (
     <StaffProvider userId={session.user.id}>
-      <Root />
+      <Root router={router} />
     </StaffProvider>
   );
 }

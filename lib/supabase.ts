@@ -230,25 +230,11 @@ type JobRow = {
   worked_by: string | null;
 };
 
-/** Fetches saved jobs, newest first, optionally only one status. */
-export async function fetchJobs({
-  status,
-  bikeNumber,
-}: { status?: JobStatus; bikeNumber?: string } = {}): Promise<Job[]> {
-  await pendingStatusWrites;
-  let query = supabase
-    .from('service_jobs')
-    .select('id, created_at, transcript, inspection_transcript, customer_comment, mechanic_comment, tasks, inspection_tasks, image_path, total, status, customer:service_customer(first_name, last_name, phone, email), bike, bike_number, inspection, share_token, sent_to_customer_at, customer_responded_at, received_by, inspected_by, worked_by')
-    .order('created_at', { ascending: false });
-  if (status) query = query.eq('status', status);
-  if (bikeNumber) query = query.eq('bike_number', bikeNumber);
-  const { data, error } = await query;
+const JOB_COLUMNS =
+  'id, created_at, transcript, inspection_transcript, customer_comment, mechanic_comment, tasks, inspection_tasks, image_path, total, status, customer:service_customer(first_name, last_name, phone, email), bike, bike_number, inspection, share_token, sent_to_customer_at, customer_responded_at, received_by, inspected_by, worked_by';
 
-  if (error) {
-    throw new Error(`Kunde inte hämta jobb: ${error.message}`);
-  }
-
-  return (data as unknown as JobRow[]).map((row) => ({
+function toJob(row: JobRow): Job {
+  return {
     id: row.id,
     createdAt: row.created_at,
     transcript: row.transcript,
@@ -268,7 +254,46 @@ export async function fetchJobs({
     sentToCustomerAt: row.sent_to_customer_at,
     customerRespondedAt: row.customer_responded_at,
     stepEmployees: { note: row.received_by, inspect: row.inspected_by, jobList: row.worked_by },
-  }));
+  };
+}
+
+/** Fetches saved jobs, newest first, optionally only one status. */
+export async function fetchJobs({
+  status,
+  bikeNumber,
+}: { status?: JobStatus; bikeNumber?: string } = {}): Promise<Job[]> {
+  await pendingStatusWrites;
+  let query = supabase
+    .from('service_jobs')
+    .select(JOB_COLUMNS)
+    .order('created_at', { ascending: false });
+  if (status) query = query.eq('status', status);
+  if (bikeNumber) query = query.eq('bike_number', bikeNumber);
+  const { data, error } = await query;
+
+  if (error) {
+    throw new Error(`Kunde inte hämta jobb: ${error.message}`);
+  }
+
+  return (data as unknown as JobRow[]).map(toJob);
+}
+
+/** The job whose id starts with these hex characters, as in its URL; null if there is none. */
+export async function fetchJobByIdPrefix(prefix: string): Promise<Job | null> {
+  await pendingStatusWrites;
+  // uuid columns have no LIKE, so the prefix is matched as a range.
+  const bound = (fill: string) =>
+    prefix.padEnd(32, fill).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+  const { data, error } = await supabase
+    .from('service_jobs')
+    .select(JOB_COLUMNS)
+    .gte('id', bound('0'))
+    .lte('id', bound('f'))
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`Kunde inte hämta jobbet: ${error.message}`);
+  return data ? toJob(data as unknown as JobRow) : null;
 }
 
 /**

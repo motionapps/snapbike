@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { type ComponentProps, useRef, useState } from 'react';
+import { type ComponentProps, useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -102,11 +102,19 @@ export function JobDetailModal({
   };
 
   const close = () => {
+    resetOverlays();
+    onClose();
+  };
+
+  const resetOverlays = () => {
     setZoomUri(null);
     setNotes(null);
     setConfirmingDelete(false);
-    onClose();
   };
+
+  // The browser's back button changes the job without close(); a note left
+  // open would otherwise be saved on the next job.
+  useEffect(resetOverlays, [job?.id]);
 
   // On iOS, hiding the confirm modal and this sheet at once leaves the sheet
   // stuck on screen: the sheet closes only once the confirm modal is gone.

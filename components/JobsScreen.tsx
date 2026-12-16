@@ -19,6 +19,7 @@ import {
   setJobStatus,
   updateJobComments,
 } from '../lib/supabase';
+import { JobRef } from '../lib/router';
 import { useScrollToTop } from '../lib/scrollToTop';
 import { readTabSession, writeTabSession } from '../lib/tabSession';
 import { colors } from '../lib/theme';
@@ -41,8 +42,10 @@ type Props = {
   onSelectBike: (job: Job) => void;
   onNewJob: () => void;
   onJobDeleted: (id: string) => void;
-  /** Opens that job's modal; the nonce lets the same job be opened again. */
-  openRequest: { id: string; nonce: number } | null;
+  /** Opens that job's modal (id null closes it); the nonce lets the same job be opened again. */
+  openRequest: { id: string | null; nonce: number } | null;
+  /** The job in the modal; undefined while the list it is in is loading. */
+  onOpenJobChange: (job: JobRef | null | undefined) => void;
 };
 
 const OPEN_JOB_KEY = 'service_open_job';
@@ -117,6 +120,7 @@ export function JobsScreen({
   onNewJob,
   onJobDeleted,
   openRequest,
+  onOpenJobChange,
 }: Props) {
   const insets = useSafeAreaInsets();
   const [jobs, setJobs] = useState<Job[] | null>(null);
@@ -178,7 +182,7 @@ export function JobsScreen({
   useEffect(() => {
     if (!openRequest) return;
     setOpenId(openRequest.id);
-    void load();
+    if (openRequest.id) void load();
   }, [openRequest, load]);
 
   const refresh = useCallback(async () => {
@@ -288,6 +292,13 @@ export function JobsScreen({
 
   const openJob =
     jobs?.find((job) => job.id === openId) ?? null;
+
+  const openJobLoading = openId !== null && jobs === null;
+  useEffect(() => {
+    onOpenJobChange(
+      openJobLoading ? undefined : openJob && { id: openJob.id, bikeNumber: openJob.bikeNumber }
+    );
+  }, [openJobLoading, openJob?.id, openJob?.bikeNumber]);
 
   return (
     <View style={styles.root}>

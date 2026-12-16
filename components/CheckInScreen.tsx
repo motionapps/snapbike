@@ -84,7 +84,14 @@ function formatPrice(value: number): string {
 }
 
 /** Mottagning: photo, customer, spoken notes and the agreed tasks. */
-export function CheckInScreen({ loadRequest }: { loadRequest: LoadRequest | null }) {
+export function CheckInScreen({
+  loadRequest,
+  onRestored,
+}: {
+  loadRequest: LoadRequest | null;
+  /** The auto-saved draft, if any, has been put back. */
+  onRestored: () => void;
+}) {
   const insets = useSafeAreaInsets();
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const {
@@ -285,6 +292,7 @@ export function CheckInScreen({ loadRequest }: { loadRequest: LoadRequest | null
         });
       }
       restored.current = true;
+      onRestored();
     })();
   }, []);
 
