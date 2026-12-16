@@ -71,7 +71,11 @@ export function TaskCard({
   const warnings = taskWarnings(task, bike);
 
   return (
-    <CategoryCard category={task.category} style={rejected && styles.cardRejected}>
+    <CategoryCard
+      category={task.category}
+      approved={task.approval === 'godkänd'}
+      style={rejected && styles.cardRejected}
+    >
       <View style={styles.topRow}>
         {onVoiceEdit ? (
           <Pressable
@@ -92,18 +96,12 @@ export function TaskCard({
           </Pressable>
         ) : null}
         <View style={styles.topRowBadges}>
-          {task.severity === 'kritisk' || task.approval ? (
+          {task.severity === 'kritisk' || rejected ? (
             <View style={styles.categoryRow}>
               {task.severity === 'kritisk' ? (
                 <View style={styles.criticalBadge}>
                   <Ionicons name="alert-circle" size={13} color={colors.danger} />
                   <Text style={styles.criticalText}>KRITISK</Text>
-                </View>
-              ) : null}
-              {task.approval === 'godkänd' ? (
-                <View style={styles.approvedBadge}>
-                  <Ionicons name="checkmark" size={13} color={colors.success} />
-                  <Text style={styles.approvedText}>GODKÄND</Text>
                 </View>
               ) : null}
               {rejected ? (

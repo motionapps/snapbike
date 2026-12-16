@@ -40,6 +40,8 @@ export const styles = StyleSheet.create({
   },
   filterRow: {
     flexDirection: 'row',
+    // On a phone the dropdown buttons go on their own row.
+    flexWrap: 'wrap',
     gap: 8,
     paddingHorizontal: inset,
     paddingBottom: 10,
@@ -64,10 +66,25 @@ export const styles = StyleSheet.create({
   filterTextActive: {
     color: colors.onAccent,
   },
-  sortButton: {
+  dropdownButtons: {
     marginLeft: 'auto',
+    maxWidth: '100%',
+    flexDirection: 'row',
+    gap: 8,
+  },
+  sortButton: {
     flexShrink: 1,
     minWidth: 0,
+  },
+  sortText: {
+    flexShrink: 1,
+  },
+  statusDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  dropdownButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

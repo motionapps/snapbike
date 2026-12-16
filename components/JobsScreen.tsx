@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -22,8 +22,8 @@ import {
 import { JobRef } from '../lib/router';
 import { useScrollToTop } from '../lib/scrollToTop';
 import { readTabSession, writeTabSession } from '../lib/tabSession';
-import { colors } from '../lib/theme';
-import { Job, JobStatus } from '../lib/types';
+import { colors, statusColors } from '../lib/theme';
+import { JOB_STATUSES, Job, JobStatus, STATUS_LABELS } from '../lib/types';
 import { JobCard } from './JobCard';
 import { useOrderContext } from '../lib/orderContext';
 import { CommentField } from './JobNotesModal';
@@ -67,7 +67,13 @@ const SORTS: { value: SortKey; label: string }[] = [
   { value: 'customerResponded', label: 'Senast kundsvar' },
 ];
 
-const SORT_DROPDOWN_WIDTH = 240;
+const DROPDOWN_WIDTH = 240;
+
+const STATUS_OPTIONS = JOB_STATUSES.map((status) => ({
+  value: status,
+  label: STATUS_LABELS[status],
+  leading: <View style={[styles.statusDot, { backgroundColor: statusColors[status] }]} />,
+}));
 
 /** Newest first by the chosen date; jobs without that date last, newest created first. */
 function sortJobs(jobs: Job[], sort: SortKey): Job[] {
@@ -129,6 +135,10 @@ export function JobsScreen({
   const [openId, setOpenId] = useState<string | null>(() => readTabSession(OPEN_JOB_KEY));
   useEffect(() => writeTabSession(OPEN_JOB_KEY, openId), [openId]);
   const [filter, setFilter] = useState<Filter>('active');
+  /** Ticked statuses replace the Aktiva/Klara/Alla filter; empty = that filter applies. */
+  const [statuses, setStatuses] = useState<JobStatus[]>([]);
+  const [statusAnchor, setStatusAnchor] = useState<DropdownAnchor | null>(null);
+  const statusButtonRef = useRef<View>(null);
   const [sort, setSort] = useState<SortKey>('createdDesc');
   const [sortAnchor, setSortAnchor] = useState<DropdownAnchor | null>(null);
   const sortButtonRef = useRef<View>(null);
@@ -143,7 +153,7 @@ export function JobsScreen({
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const tag = tagQuery.trim();
     const matching = jobs.filter((job) => {
-      if (!matchesFilter(job, filter)) return false;
+      if (statuses.length ? !statuses.includes(job.status) : !matchesFilter(job, filter)) return false;
       if (tag && job.bikeNumber !== tag) return false;
       if (words.length === 0) return true;
       const text = searchText(job);
@@ -152,7 +162,7 @@ export function JobsScreen({
       return words.every((word) => text.includes(word) || digits.includes(word));
     });
     return sortJobs(matching, sort);
-  }, [jobs, filter, query, tagQuery, sort]);
+  }, [jobs, filter, statuses, query, tagQuery, sort]);
 
   // Empty cells fill the last row, so a lone card keeps its column width.
   const cells = useMemo<(Job | null)[]>(() => {
@@ -281,12 +291,12 @@ export function JobsScreen({
     [changeStatus, columns]
   );
 
-  const openSort = () =>
-    measureAnchor(sortButtonRef, (anchor) =>
-      setSortAnchor({
-        x: Math.max(8, anchor.x + anchor.width - SORT_DROPDOWN_WIDTH),
+  const openDropdown = (ref: RefObject<View | null>, setAnchor: (anchor: DropdownAnchor) => void) =>
+    measureAnchor(ref, (anchor) =>
+      setAnchor({
+        x: Math.max(8, anchor.x + anchor.width - DROPDOWN_WIDTH),
         y: anchor.y + 4,
-        width: SORT_DROPDOWN_WIDTH,
+        width: DROPDOWN_WIDTH,
       })
     );
 
@@ -320,11 +330,14 @@ export function JobsScreen({
 
       <View style={styles.filterRow}>
         {FILTERS.map((item) => {
-          const selected = filter === item.key;
+          const selected = !statuses.length && filter === item.key;
           return (
             <Pressable
               key={item.key}
-              onPress={() => setFilter(item.key)}
+              onPress={() => {
+                setFilter(item.key);
+                setStatuses([]);
+              }}
               style={[styles.filterChip, selected && styles.filterChipActive]}
             >
               <Text
@@ -335,13 +348,35 @@ export function JobsScreen({
             </Pressable>
           );
         })}
-        <Pressable ref={sortButtonRef} onPress={openSort} style={styles.sortButton} hitSlop={4}>
-          <Ionicons name="swap-vertical" size={16} color={colors.textSecondary} />
-          <Text style={styles.filterText} numberOfLines={1}>
-            {SORTS.find((item) => item.value === sort)?.label}
-          </Text>
-          <Ionicons name="chevron-down" size={16} color={colors.textSecondary} />
-        </Pressable>
+        <View style={styles.dropdownButtons}>
+          <Pressable
+            ref={statusButtonRef}
+            onPress={() => openDropdown(statusButtonRef, setStatusAnchor)}
+            style={[styles.dropdownButton, statuses.length > 0 && styles.filterChipActive]}
+            hitSlop={4}
+          >
+            <Text style={[styles.filterText, statuses.length > 0 && styles.filterTextActive]}>
+              {statuses.length ? `Status (${statuses.length})` : 'Status'}
+            </Text>
+            <Ionicons
+              name="chevron-down"
+              size={16}
+              color={statuses.length ? colors.onAccent : colors.textSecondary}
+            />
+          </Pressable>
+          <Pressable
+            ref={sortButtonRef}
+            onPress={() => openDropdown(sortButtonRef, setSortAnchor)}
+            style={[styles.dropdownButton, styles.sortButton]}
+            hitSlop={4}
+          >
+            <Ionicons name="swap-vertical" size={16} color={colors.textSecondary} />
+            <Text style={[styles.filterText, styles.sortText]} numberOfLines={1}>
+              {SORTS.find((item) => item.value === sort)?.label}
+            </Text>
+            <Ionicons name="chevron-down" size={16} color={colors.textSecondary} />
+          </Pressable>
+        </View>
       </View>
 
       <View style={styles.searchRow}>
@@ -417,6 +452,19 @@ export function JobsScreen({
         />
         </View>
       )}
+
+      <OptionDropdown
+        anchor={statusAnchor}
+        options={STATUS_OPTIONS}
+        value={statuses}
+        onPick={(value) => {
+          const status = value as JobStatus;
+          setStatuses((current) =>
+            current.includes(status) ? current.filter((s) => s !== status) : [...current, status]
+          );
+        }}
+        onClose={() => setStatusAnchor(null)}
+      />
 
       <OptionDropdown
         anchor={sortAnchor}

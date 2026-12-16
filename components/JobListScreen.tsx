@@ -10,8 +10,8 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { WORKSHOP_NAME } from '../lib/customerLink';
-import { customerIdByPhone, sendMessage } from '../lib/messages';
+import { shareMessage } from '../lib/customerLink';
+import { sendMessageToPhone } from '../lib/messages';
 import { useOrderContext } from '../lib/orderContext';
 import { approveJobListVerbally, fetchJobList, fetchJobStatus, sendJobList } from '../lib/supabase';
 import { STRINGS } from '../lib/strings';
@@ -34,6 +34,7 @@ import { AddTaskModal } from './AddTaskModal';
 import { CustomerPreviewModal } from './CustomerPreviewModal';
 import { CategoryCard } from './CategoryCard';
 import { DoneButton, LockedBanner, StepLock, useSetStepDone, useStepLocked } from './StepDone';
+import { useStaff } from './StaffProvider';
 import { StepEmployeePicker, useEnsureStepEmployee } from './StepEmployee';
 import { ChecklistRow, TaskDetailModal } from './TaskChecklist';
 import { ProductLine } from './ProductDetail';
@@ -99,6 +100,7 @@ export function JobListScreen({ active }: { active: boolean }) {
   } = useOrderContext();
   const bike = bikeAnalysis.status === 'ready' ? bikeAnalysis.bike.bike : null;
   const jobId = order.bookingId;
+  const { storeName } = useStaff();
   const [editing, setEditing] = useState(false);
   const editingRef = useRef(false);
   const scrollRef = useRef<ScrollView>(null);
@@ -108,12 +110,14 @@ export function JobListScreen({ active }: { active: boolean }) {
   const backup = useRef<Task[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [smsFailed, setSmsFailed] = useState(false);
   const [showAddTask, setShowAddTask] = useState(false);
   const [previewToken, setPreviewToken] = useState<string | null>(null);
 
   useEffect(() => {
     setEditing(false);
     setError('');
+    setSmsFailed(false);
   }, [jobId]);
 
   // Load the send state, and pick up customer answers, when the tab opens.
@@ -301,6 +305,7 @@ export function JobListScreen({ active }: { active: boolean }) {
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
     setError('');
+    setSmsFailed(false);
     try {
       await action();
       setEditing(false);
@@ -311,9 +316,25 @@ export function JobListScreen({ active }: { active: boolean }) {
     }
   };
 
+  // The list is already saved as sent, so a failed SMS must not undo that.
+  const sendJobListSms = async () => {
+    if (!jobListSend) return;
+    try {
+      const delivered = await sendMessageToPhone(
+        order.customer?.phone ?? '',
+        shareMessage(order.customer?.firstName ?? '', storeName, jobListSend.shareToken)
+      );
+      if (delivered) return;
+      setError('Jobblistan är sparad, men kunden saknar telefonnummer – inget SMS skickades.');
+    } catch (err) {
+      setError(`Jobblistan är sparad, men SMS:et skickades inte. ${err instanceof Error ? err.message : String(err)}`);
+    }
+    setSmsFailed(true);
+  };
+
   const send = () =>
     run(async () => {
-      if (!jobId) return;
+      if (!jobId || !jobListSend) return;
       const sentAt = await sendJobList(jobId, inspectionTasks);
       setJobListSend((current) =>
         current
@@ -323,6 +344,7 @@ export function JobListScreen({ active }: { active: boolean }) {
       // Sending may move the job to Besiktigad.
       const status = await fetchJobStatus(jobId);
       if (status) setCurrentStatus(status);
+      await sendJobListSms();
     });
 
   const approveVerbally = () =>
@@ -468,6 +490,12 @@ export function JobListScreen({ active }: { active: boolean }) {
           <View style={styles.errorBox}>
             <Ionicons name="warning-outline" size={16} color={colors.danger} />
             <Text style={styles.errorText}>{error}</Text>
+            {smsFailed && !editing ? (
+              <Pressable onPress={() => run(sendJobListSms)} disabled={busy} style={styles.editButton} hitSlop={8}>
+                <Ionicons name="refresh" size={15} color={colors.text} />
+                <Text style={styles.editButtonText}>Försök igen</Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
 
@@ -500,7 +528,7 @@ export function JobListScreen({ active }: { active: boolean }) {
                   <PrimaryButton
                     label={jobId ? 'Skicka till kund' : 'Sparar…'}
                     icon="send"
-                    disabled={busy || !jobId}
+                    disabled={busy || !jobListSend}
                     onPress={send}
                   />
                 </View>
@@ -540,6 +568,7 @@ export function JobListScreen({ active }: { active: boolean }) {
  */
 function ReadyRow() {
   const { order } = useOrderContext();
+  const { storeName } = useStaff();
   const setStepDone = useSetStepDone('jobList');
   const ensureStepEmployee = useEnsureStepEmployee('jobList');
   const [notify, setNotify] = useState(true);
@@ -560,16 +589,14 @@ function ReadyRow() {
       if (!(await ensureStepEmployee())) return;
       await setStepDone(true);
       if (!notify) return;
-      const customerId = order.customer ? await customerIdByPhone(order.customer.phone) : null;
-      if (!customerId) {
-        setError('Cykeln är klar, men kunden saknar telefonnummer – inget meddelande skickades.');
-        return;
-      }
       const name = order.customer?.firstName.trim();
-      await sendMessage(
-        customerId,
-        `Hej${name ? ` ${name}` : ''}! Din cykel är klar och kan hämtas hos ${WORKSHOP_NAME}. Välkommen!`
+      const delivered = await sendMessageToPhone(
+        order.customer?.phone ?? '',
+        `Hej${name ? ` ${name}` : ''}! Din cykel är klar och kan hämtas hos ${storeName}. Välkommen!`
       );
+      if (!delivered) {
+        setError('Cykeln är klar, men kunden saknar telefonnummer – inget meddelande skickades.');
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -648,7 +675,11 @@ function Section({
 function TaskRow({ task }: { task: Task }) {
   const rejected = task.approval === 'nekad';
   return (
-    <CategoryCard category={task.category} style={rejected && styles.rowRejected}>
+    <CategoryCard
+      category={task.category}
+      approved={task.approval === 'godkänd'}
+      style={rejected && styles.rowRejected}
+    >
       <View style={styles.row}>
         <View style={styles.rowText}>
           <Text style={[styles.rowTitle, rejected && styles.struck]}>{task.title}</Text>
@@ -658,11 +689,7 @@ function TaskRow({ task }: { task: Task }) {
             </ProductLine>
           ))}
         </View>
-        {task.approval ? (
-          <Text style={[styles.rowBadge, rejected ? styles.badgeRejected : styles.badgeApproved]}>
-            {rejected ? 'NEKAD' : 'GODKÄND'}
-          </Text>
-        ) : null}
+        {rejected ? <Text style={[styles.rowBadge, styles.badgeRejected]}>NEKAD</Text> : null}
         <Text style={[styles.rowPrice, rejected && styles.struck]}>{kr(taskTotal(task))}</Text>
       </View>
     </CategoryCard>

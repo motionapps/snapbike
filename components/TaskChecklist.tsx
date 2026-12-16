@@ -74,7 +74,7 @@ export function ChecklistRow({
         </View>
       </View>
       <Animated.View style={{ transform: [{ translateX: dx }] }} {...pan.panHandlers}>
-        <CategoryCard category={task.category}>
+        <CategoryCard category={task.category} approved={task.approval === 'godkänd'}>
           <Pressable onPress={onOpen} style={styles.row}>
             {/* Tapping the circle toggles klar, as an alternative to swiping. */}
             <Pressable onPress={() => onSetDone(!done)} hitSlop={10}>

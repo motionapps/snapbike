@@ -381,7 +381,7 @@ async function setStatusIfIn(id: string, status: JobStatus, from: JobStatus[]): 
 
 /**
  * "Skicka till kund": stores the Jobblista as sent, so the customer page shows
- * it, and reopens the customer's 2 h answer window. Nothing is sent out yet.
+ * it, and reopens the customer's 2 h answer window. The SMS is sent separately.
  */
 export async function sendJobList(id: string, inspectionTasks: Task[]): Promise<string> {
   const sentAt = new Date().toISOString();

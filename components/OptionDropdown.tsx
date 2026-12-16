@@ -101,9 +101,15 @@ function useDropdownKeys(active: boolean, keys: Keys) {
   }, [active]);
 }
 
+/** Several values = several rows can be ticked. */
+type DropdownValue = string | readonly string[];
+
+const isSelected = (option: DropdownOption, value: DropdownValue) =>
+  typeof value === 'string' ? option.value === value : value.includes(option.value);
+
 type RowsProps = {
   options: DropdownOption[];
-  value: string;
+  value: DropdownValue;
   highlight: number;
   onPick: (value: string) => void;
   /** Picks on touch-down: SuggestInput's list must act before its input's blur hides it. */
@@ -136,7 +142,7 @@ function DropdownRows({ options, value, highlight, onPick, pickOnPressIn }: Rows
       onLayout={(event) => (viewHeight.current = event.nativeEvent.layout.height)}
     >
       {options.map((option, index) => {
-        const selected = option.value === value;
+        const selected = isSelected(option, value);
         const pick = () => onPick(option.value);
         return (
           <Pressable
@@ -170,7 +176,8 @@ type Props = {
   /** null = closed. */
   anchor: DropdownAnchor | null;
   options: DropdownOption[];
-  value: string;
+  /** An array for multi-select: onPick then toggles, and the caller leaves the list open. */
+  value: DropdownValue;
   /** Default list. */
   mode?: DropdownMode;
   onPick: (value: string) => void;
@@ -199,7 +206,7 @@ export function OptionDropdown({ anchor, options, value, mode = 'list', onPick, 
   useEffect(() => {
     if (!anchor) return;
     setQuery('');
-    setHighlight(options.findIndex((option) => option.value === value));
+    setHighlight(options.findIndex((option) => isSelected(option, value)));
     opacity.setValue(0);
     Animated.timing(opacity, {
       toValue: 1,

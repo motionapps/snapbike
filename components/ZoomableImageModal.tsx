@@ -10,7 +10,7 @@ type Props = {
   onClose: () => void;
 };
 
-/** Full-screen photo viewer. Pinch to zoom in on details. */
+/** Full-screen photo viewer. Pinch to zoom in on details, tap anywhere to close. */
 export function ZoomableImageModal({ uri, onClose }: Props) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -31,7 +31,9 @@ export function ZoomableImageModal({ uri, onClose }: Props) {
         showsVerticalScrollIndicator={false}
       >
         {uri ? (
-          <Image source={{ uri }} style={{ width, height }} contentFit="contain" />
+          <Pressable onPress={onClose}>
+            <Image source={{ uri }} style={{ width, height }} contentFit="contain" />
+          </Pressable>
         ) : null}
       </ScrollView>
       <Pressable

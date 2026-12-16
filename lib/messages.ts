@@ -1,6 +1,9 @@
 import { supabase } from './supabase';
 import { normalizePhone } from './types';
 
+/** false: messages are only saved in the thread, no SMS is sent. */
+const SEND_SMS: boolean = true;
+
 export type Message = {
   id: string;
   createdAt: string;
@@ -86,6 +89,15 @@ export async function fetchConversations(): Promise<Conversation[]> {
 
 /** Sends an outgoing message as SMS (46elks, via the send-sms edge function) and stores it. */
 export async function sendMessage(customerId: string, body: string): Promise<Message> {
+  if (!SEND_SMS) {
+    const { data, error } = await supabase
+      .from('service_messages')
+      .insert({ customer_id: customerId, direction: 'out', body: body.trim() })
+      .select('id, created_at, customer_id, direction, body')
+      .single();
+    if (error) throw new Error(`Kunde inte spara meddelandet: ${error.message}`);
+    return toMessage(data as MessageRow);
+  }
   const { data, error } = await supabase.functions.invoke('send-sms', {
     body: { customerId, body: body.trim() },
   });
@@ -94,4 +106,12 @@ export async function sendMessage(customerId: string, body: string): Promise<Mes
     throw new Error(detail?.error ?? `Kunde inte skicka: ${error.message}`);
   }
   return toMessage(data as MessageRow);
+}
+
+/** Messages the customer with this phone number; false if there is no such customer. */
+export async function sendMessageToPhone(phone: string, body: string): Promise<boolean> {
+  const customerId = await customerIdByPhone(phone);
+  if (!customerId) return false;
+  await sendMessage(customerId, body);
+  return true;
 }

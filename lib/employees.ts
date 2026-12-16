@@ -30,19 +30,20 @@ export function employeeName(employees: Employee[], id: string | null): string {
 }
 
 /**
- * The store's employees and, for an employee login, which one it is.
+ * The store's name and employees and, for an employee login, which one it is.
  * RLS gives each login its own store's user_settings row.
  */
 export async function fetchStaff(
   userId: string
-): Promise<{ employees: Employee[]; loginEmployeeId: string | null }> {
+): Promise<{ storeName: string; employees: Employee[]; loginEmployeeId: string | null }> {
   const [settings, membership] = await Promise.all([
-    supabase.from('user_settings').select('employees').maybeSingle(),
+    supabase.from('user_settings').select('store_name, employees').maybeSingle(),
     supabase.from('account_members').select('employee_id').eq('member_user_id', userId).maybeSingle(),
   ]);
   if (settings.error) throw new Error(`Kunde inte hämta mekaniker: ${settings.error.message}`);
   if (membership.error) throw new Error(`Kunde inte hämta mekaniker: ${membership.error.message}`);
   return {
+    storeName: (settings.data?.store_name as string | null)?.trim() ?? '',
     employees: (settings.data?.employees as Employee[] | null) ?? [],
     loginEmployeeId: (membership.data?.employee_id as string | undefined) ?? null,
   };

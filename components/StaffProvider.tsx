@@ -1,11 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { WORKSHOP_NAME } from '../lib/customerLink';
 import { activeEmployees, Employee, fetchStaff } from '../lib/employees';
 import { colors } from '../lib/theme';
 import { styles } from './StaffProvider.styles';
 
 type StaffContextValue = {
+  /** The store's name from BikeOffice, as customers see it in messages. */
+  storeName: string;
   /** The store's employees, removed ones included (they still name old jobs). */
   employees: Employee[];
   /** The employee this login is, for an employee login; null for the store's admin. */
@@ -26,6 +29,7 @@ type Request = { title: string; resolve: (id: string | null) => void };
 
 /** Loads the store's mechanics and hosts the picker modal. */
 export function StaffProvider({ userId, children }: { userId: string; children: ReactNode }) {
+  const [storeName, setStoreName] = useState(WORKSHOP_NAME);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loginEmployeeId, setLoginEmployeeId] = useState<string | null>(null);
   const [request, setRequest] = useState<Request | null>(null);
@@ -37,6 +41,7 @@ export function StaffProvider({ userId, children }: { userId: string; children: 
     fetchStaff(userId)
       .then((staff) => {
         if (cancelled) return;
+        setStoreName(staff.storeName || WORKSHOP_NAME);
         setEmployees(staff.employees);
         setLoginEmployeeId(staff.loginEmployeeId);
       })
@@ -68,7 +73,7 @@ export function StaffProvider({ userId, children }: { userId: string; children: 
   const choices = activeEmployees(employees);
 
   return (
-    <StaffContext.Provider value={{ employees, loginEmployeeId, pickEmployee }}>
+    <StaffContext.Provider value={{ storeName, employees, loginEmployeeId, pickEmployee }}>
       {children}
       <Modal visible={request !== null} transparent animationType="fade" onRequestClose={() => close(null)}>
         <Pressable style={styles.backdrop} onPress={() => close(null)}>

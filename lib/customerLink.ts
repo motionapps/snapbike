@@ -16,10 +16,10 @@ export function customerLink(shareToken: string): string {
   return `${CUSTOMER_URL}/k/${shareToken}`;
 }
 
-export function shareMessage(firstName: string, shareToken: string): string {
+export function shareMessage(firstName: string, storeName: string, shareToken: string): string {
   const greeting = firstName.trim() ? `Hej ${firstName.trim()}!` : 'Hej!';
   return (
-    `${greeting} Vi har gått igenom din cykel. Här ser du vad som behöver ` +
+    `${greeting} ${storeName} har gått igenom din cykel. Här ser du vad som behöver ` +
     `göras och kan godkänna åtgärderna: ${customerLink(shareToken)}`
   );
 }

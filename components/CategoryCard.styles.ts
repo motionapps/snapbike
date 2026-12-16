@@ -28,10 +28,19 @@ export const styles = StyleSheet.create({
   tag: {
     position: 'absolute',
     top: -12,
-    left: 14,
     borderRadius: 6,
     paddingHorizontal: 10,
     paddingVertical: 2,
+  },
+  categoryTag: {
+    left: 14,
+  },
+  approvedTag: {
+    right: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.success,
   },
   tagText: {
     color: colors.card,

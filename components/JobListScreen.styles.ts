@@ -111,9 +111,6 @@ export const styles = StyleSheet.create({
     fontFamily: fonts.bold,
     marginTop: 2,
   },
-  badgeApproved: {
-    color: colors.success,
-  },
   badgeRejected: {
     color: colors.textFaint,
   },

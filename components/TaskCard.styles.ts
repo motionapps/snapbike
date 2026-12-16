@@ -5,21 +5,6 @@ export const styles = StyleSheet.create({
   cardRejected: {
     opacity: 0.55,
   },
-  approvedBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: 'rgba(73, 168, 104, 0.14)',
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-  },
-  approvedText: {
-    color: colors.success,
-    fontSize: fontSize.small,
-    fontFamily: fonts.bold,
-    letterSpacing: 0.5,
-  },
   rejectedBadge: {
     backgroundColor: 'rgba(196, 79, 91, 0.14)',
     borderRadius: 6,
