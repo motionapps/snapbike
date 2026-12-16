@@ -34,6 +34,7 @@ import { MessagesScreen } from './components/MessagesScreen';
 import { PartOrdersProvider } from './components/PartOrders';
 import { SettingsScreen } from './components/SettingsScreen';
 import { StaffProvider } from './components/StaffProvider';
+import { TagSearch } from './components/TagSearch';
 import { AuthProvider, useAuth } from './lib/auth/AuthProvider';
 import { EMPTY_STEP_EMPLOYEES, fetchStepEmployees, StepEmployees } from './lib/employees';
 import { startInStockSync } from './lib/inStockCache';
@@ -319,11 +320,8 @@ function Root() {
                 </Pressable>
               );
             })}
-            <Pressable
-              onPress={() => setTab('settings')}
-              hitSlop={10}
-              style={styles.topNavPushRight}
-            >
+            <TagSearch onPick={(id) => setOpenJobRequest({ id, nonce: Date.now() })} />
+            <Pressable onPress={() => setTab('settings')} hitSlop={10}>
               <Ionicons
                 name={tab === 'settings' ? 'settings' : 'settings-outline'}
                 size={20}

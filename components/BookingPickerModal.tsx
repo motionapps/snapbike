@@ -29,7 +29,7 @@ export function BookingPickerModal({ visible, onClose, onPick }: Props) {
     if (!visible) return;
     setBookings(null);
     setError('');
-    fetchJobs('booked')
+    fetchJobs({ status: 'booked' })
       .then(setBookings)
       .catch((err) => setError(err instanceof Error ? err.message : String(err)));
   }, [visible]);

@@ -231,13 +231,17 @@ type JobRow = {
 };
 
 /** Fetches saved jobs, newest first, optionally only one status. */
-export async function fetchJobs(status?: JobStatus): Promise<Job[]> {
+export async function fetchJobs({
+  status,
+  bikeNumber,
+}: { status?: JobStatus; bikeNumber?: string } = {}): Promise<Job[]> {
   await pendingStatusWrites;
   let query = supabase
     .from('service_jobs')
     .select('id, created_at, transcript, inspection_transcript, customer_comment, mechanic_comment, tasks, inspection_tasks, image_path, total, status, customer:service_customer(first_name, last_name, phone, email), bike, bike_number, inspection, share_token, sent_to_customer_at, customer_responded_at, received_by, inspected_by, worked_by')
     .order('created_at', { ascending: false });
   if (status) query = query.eq('status', status);
+  if (bikeNumber) query = query.eq('bike_number', bikeNumber);
   const { data, error } = await query;
 
   if (error) {

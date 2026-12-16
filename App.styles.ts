@@ -10,7 +10,10 @@ export const styles = StyleSheet.create({
   topNav: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 32,
+    // Tighter near the smallest wide window, so the tag search fits.
+    gap: 'clamp(16px, 10vw - 86px, 32px)' as never,
+    // The tag search's dropdown hangs over the page below.
+    zIndex: 10,
     paddingTop: 20,
     paddingBottom: 14,
     paddingHorizontal: inset,
@@ -35,10 +38,6 @@ export const styles = StyleSheet.create({
     letterSpacing: 1.5,
     textTransform: 'uppercase',
     color: colors.textFaint,
-  },
-  // Without the bike bar, the settings cog takes the right edge itself.
-  topNavPushRight: {
-    marginLeft: 'auto',
   },
   topNavLabelActive: {
     color: colors.text,

@@ -277,6 +277,8 @@ type SuggestProps = {
    * false: the options are already the matches (e.g. a server search) and are shown as given.
    */
   filter?: boolean;
+  /** Typed characters before suggestions show. */
+  minChars?: number;
   /** Replaces setting the text, e.g. to fill a whole customer from the picked option. */
   onPick?: (value: string) => void;
   placeholder?: string;
@@ -290,14 +292,14 @@ type SuggestProps = {
   autoFocus?: boolean;
 };
 
-/** Typed characters before suggestions show. */
+/** Default minChars. */
 const SUGGEST_MIN = 2;
 const SUGGEST_MAX = 50;
 // About five rows; more scroll.
 const SUGGEST_HEIGHT = 250;
 
 /**
- * Free-text field whose matches float in the same dropdown under it from two typed characters.
+ * Free-text field whose matches float in the same dropdown under it from minChars typed characters (default two).
  * The field keeps focus. Its parents must not clip it, and the row holding it must sit above
  * the rows after it (zIndex).
  */
@@ -306,6 +308,7 @@ export function SuggestInput({
   onChangeText,
   options,
   filter = true,
+  minChars = SUGGEST_MIN,
   onPick,
   placeholder,
   style,
@@ -329,7 +332,7 @@ export function SuggestInput({
     ? matchOptions(options, typed).filter((option) => normalize(option.label) !== normalize(typed))
     : options;
   const shown =
-    focused && !dismissed && normalize(typed).length >= SUGGEST_MIN
+    focused && !dismissed && normalize(typed).length >= minChars
       ? matches.slice(0, SUGGEST_MAX)
       : [];
   const open = shown.length > 0;
