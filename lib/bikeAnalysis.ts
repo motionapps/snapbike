@@ -1,4 +1,5 @@
 import { callServiceAi } from './bikeofficeApi';
+import type { SpokenBike } from './spokenBike';
 
 // Same bike data model and options as the prototype (prototype_booking/src/types/bike.ts).
 export const BIKE_TYPE_OPTIONS = [
@@ -41,7 +42,7 @@ export const BRAKE_FRONT_OPTIONS = [
 ] as const;
 export const BRAKE_BACK_OPTIONS = [...BRAKE_FRONT_OPTIONS, 'foot brake'] as const;
 
-// Picked by hand, never by the photo analysis: hard to tell from a picture.
+// Picked by hand or from a recording, never by the photo analysis: hard to tell from a picture.
 export const GEAR_COUNT_OPTIONS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'] as const;
 export const GEAR_SYSTEM_OPTIONS = ['Shimano', 'Sram', 'other'] as const;
 export const ELECTRIC_SYSTEM_OPTIONS = ['Bosch', 'Ananda', 'Bafang', 'Shimano'] as const;
@@ -61,11 +62,13 @@ export type BikeData = {
     };
     dampers: { front: boolean; back: boolean };
     electric: boolean;
-    /** The manual fields; unset until staff picks them. */
+    /** These are unset until staff picks them or a recording mentions them. */
     gear_count?: number;
     gear_system?: (typeof GEAR_SYSTEM_OPTIONS)[number];
     /** Only applies when electric. */
     electric_system?: (typeof ELECTRIC_SYSTEM_OPTIONS)[number];
+    /** Which of them came from a recording, with the word that was heard ('' = only a model name). */
+    from_recording?: SpokenBike['heard'];
   };
 };
 

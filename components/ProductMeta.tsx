@@ -1,5 +1,5 @@
 import { Text } from 'react-native';
-import { Product } from '../lib/types';
+import { NewProduct, Product } from '../lib/types';
 import { styles } from './ProductMeta.styles';
 
 const PRODUCT_LABELS: Record<NonNullable<Product['label']>, string> = {
@@ -9,7 +9,7 @@ const PRODUCT_LABELS: Record<NonNullable<Product['label']>, string> = {
 };
 
 /** "Samma modell · I lager" under a product's name; nothing when neither is known. */
-export function ProductMeta({ product }: { product: Product }) {
+export function ProductMeta({ product }: { product: NewProduct }) {
   if (!product.label && product.stock === undefined) return null;
   return (
     <Text style={styles.meta}>

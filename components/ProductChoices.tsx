@@ -1,13 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { productCardColumns } from '../lib/cardColumns';
 import { standardProductsFor } from '../lib/prices';
+import { recordProductUse } from '../lib/productSearch';
 import { colors } from '../lib/theme';
+import { BikeData } from '../lib/bikeAnalysis';
 import { Product, Task, uid } from '../lib/types';
 import { AddProductModal } from './AddProductModal';
 import { FitPressable } from './FitPressable';
+import { TaskCardGrid } from './TaskCardGrid';
 import { styles } from './ProductChoices.styles';
-import { ProductMeta } from './ProductMeta';
+import { ProductResultCard } from './ProductResultCard';
 
 /** What picking or editing the alternatives changes on the task. */
 export type ProductChoicePatch = Pick<Task, 'products' | 'productChoices'>;
@@ -19,13 +23,16 @@ export type ProductChoicePatch = Pick<Task, 'products' | 'productChoices'>;
  */
 export function ProductChoices({
   task,
+  bike,
   onChange,
 }: {
   task: Task;
+  bike: BikeData['bike'] | null;
   onChange: (patch: ProductChoicePatch) => void;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const columns = productCardColumns(useWindowDimensions().width);
   const choices = task.productChoices ?? [];
   const open = choices.find((choice) => choice.id === openId);
 
@@ -36,6 +43,7 @@ export function ProductChoices({
 
   const pick = (product: Product) => {
     close();
+    recordProductUse(product);
     onChange({
       products: [...task.products, product],
       productChoices: choices.filter((choice) => choice.id !== openId),
@@ -71,7 +79,7 @@ export function ProductChoices({
       <Modal visible={!!open} transparent animationType="fade" onRequestClose={close}>
         <Pressable style={styles.backdrop} onPress={close}>
           {/* Taps inside the card don't reach the backdrop. */}
-          <Pressable style={styles.card} onPress={() => {}}>
+          <Pressable style={[styles.card, columns > 1 && styles.cardWide]} onPress={() => {}}>
             <View style={styles.header}>
               <Text style={styles.heading}>Välj {open?.part.toLowerCase()}</Text>
               <Pressable onPress={close} hitSlop={8} style={styles.close} accessibilityLabel="Stäng">
@@ -79,30 +87,16 @@ export function ProductChoices({
               </Pressable>
             </View>
             <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
-              {open?.options.map((product) => (
-                <View key={product.id} style={styles.row}>
-                  <Pressable
-                    onPress={() => pick(product)}
-                    style={({ pressed }) => [styles.option, pressed && styles.pressed]}
-                  >
-                    <View style={styles.text}>
-                      <Text style={styles.name}>
-                        {product.quantity ? `${product.quantity} st ` : ''}
-                        {product.name}
-                      </Text>
-                      <ProductMeta product={product} />
-                    </View>
-                    <Text style={styles.price}>{product.price > 0 ? `${product.price} kr` : '– kr'}</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => setOptions(open.options.filter((p) => p.id !== product.id))}
-                    hitSlop={8}
-                    accessibilityLabel={`Ta bort ${product.name}`}
-                  >
-                    <Ionicons name="trash-outline" size={19} color={colors.danger} />
-                  </Pressable>
-                </View>
-              ))}
+              <TaskCardGrid gap={10} columns={columns}>
+                {open?.options.map((product) => (
+                  <ProductResultCard
+                    key={product.id}
+                    product={product}
+                    onPick={() => pick(product)}
+                    onRemove={() => setOptions(open.options.filter((p) => p.id !== product.id))}
+                  />
+                ))}
+              </TaskCardGrid>
             </ScrollView>
             <FitPressable onPress={() => setAdding(true)} style={styles.add}>
               <Ionicons name="add-circle-outline" size={20} color={colors.accentLight} />
@@ -112,7 +106,8 @@ export function ProductChoices({
         </Pressable>
         <AddProductModal
           visible={adding}
-          standardProducts={standardProductsFor(task)}
+          partId={open?.partId ?? task.partId}
+          standardProducts={standardProductsFor(task, bike)}
           onClose={() => setAdding(false)}
           onAdd={(product) => {
             setAdding(false);

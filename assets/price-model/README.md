@@ -12,10 +12,14 @@ kort och entydigt.
 
 ## Filerna
 
-- `parts.csv` – delträdet: `part_id, parent_id, name, inspection_items`.
+- `parts.csv` – delträdet: `part_id, parent_id, name, inspection_items, bidex_codes`.
   Toppdelarna (Hjul, Broms, Drivlina …) blir jobbets kategori/etikett.
   `inspection_items` (`front:front-rim|rear:rear-rim`) placerar jobbet på
   besiktningens kontrollpunkter; en del utan egna ärver närmaste förälders.
+  `bidex_codes` (`204060|204070`) är delens grupper i produktsöken: sökningen
+  från ett jobb visar bara dem. Fyra siffror tar med hela gruppen. Tomt = sök i
+  alla grupper. Namnen står i `productsearch_categories_final_prod.csv` i
+  `hermodex-shared`.
 - `actions.csv` – åtgärderna (Byt, Justera, Rikta …).
 - `prices.csv` – `part_id, action_id, conditions, label, price, has_product`.
   Jobbnamnet byggs som åtgärd + del + villkorens etiketter + `label`, t.ex.
@@ -23,14 +27,18 @@ kort och entydigt.
 - `conditions.csv` – svensk etikett per villkor (`brake_type=disc` → skivbroms).
   Cykelvillkor (`gears`, `electric`, `bike_type`) döljer rader som inte passar
   den analyserade cykeln; `item=trolley` gäller barnvagnar.
-- `standard_products.csv` – `part_id, action_id, product, quantity, price, auto`.
+- `standard_products.csv` – `part_id, action_id, product, quantity, price, auto,
+  conditions`.
   Produkterna hör till del + åtgärd och gäller alla dess prisrader (även löst
   hjul, barnvagn osv.). `price` är ett valfritt fast styckpris. `auto=true`
-  läggs alltid till (Standardslang vid Byt slang); `auto=false` föreslås bara
-  vid behov (däck och slang vid Byt däck, Eker vid hjulriktning).
-  Undantag i koden (`forBike` i `lib/prices.ts`): har cykeln utvändig växel bak
-  och fler än 1 växel valt gäller inte standardprodukterna för Byt kedja
-  (enpetare); AI:n söker då en kedja för cykelns antal växlar och växelsystem.
+  läggs alltid till (Standardslang vid Byt slang, Eker vid hjulriktning); `auto=false` föreslås bara
+  vid behov (däcken vid Byt däck).
+  `conditions` avgör vilka cyklar produkten gäller: `gears=hub`, `electric=yes`,
+  `bike_type=standard|hybrid`. `|` betyder eller, `;` betyder och. Stämmer det
+  inte, eller är cykeln okänd, läggs produkten varken till eller föreslås; AI:n
+  får då söka en passande del. Bara `gears`, `electric` och `bike_type` stöds
+  (`meetsCondition` i `lib/prices.ts`); andra villkor stämmer aldrig. Cykeltyper:
+  `standard` = Stadscykel, `hybrid`, `racer`, `cargo`, `mtb`, `kids`.
 - `packages.csv` – servicepaket; `covers` listar `part.action` som ingår.
 - `add_ons.csv` – tillägg (Elcykel, Lådcykel, Express …).
 - `requirements.csv` – `part_id, action_id, requires, message`. Krav som del +

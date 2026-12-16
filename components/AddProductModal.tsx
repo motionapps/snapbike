@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -10,92 +10,90 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import {
-  ensureInStock,
-  getInStockStatus,
-  searchInStock,
-  subscribeInStock,
-} from '../lib/inStockCache';
-import { productFromSearch, searchProducts, SearchProduct } from '../lib/productSearch';
+import { productCardColumns } from '../lib/cardColumns';
+import { searchPart } from '../lib/prices';
+import { productFromSearch, searchProducts } from '../lib/productSearch';
 import { colors } from '../lib/theme';
 import { NewProduct, StandardProduct } from '../lib/types';
 import { styles } from './AddProductModal.styles';
 import { webPage, webScroll, webScrollContent } from '../lib/webEdge';
 import { FitPressable } from './FitPressable';
+import { ProductResultCard } from './ProductResultCard';
 
 type Props = {
   visible: boolean;
+  /** The price model part the job is about: only its product groups are searched. */
+  partId: string | undefined;
   /** The task's standard products (assets/price-model), shown as one-tap chips. */
   standardProducts: StandardProduct[];
   onClose: () => void;
   onAdd: (product: NewProduct) => void;
 };
 
-export function AddProductModal({ visible, standardProducts, onClose, onAdd }: Props) {
+const NO_GROUPS: string[] = [];
+
+export function AddProductModal({ visible, partId, standardProducts, onClose, onAdd }: Props) {
   const [query, setQuery] = useState('');
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [inStockOnly, setInStockOnly] = useState(true);
-  const [remoteResults, setRemoteResults] = useState<SearchProduct[]>([]);
+  const [allGroups, setAllGroups] = useState(false);
+  const [results, setResults] = useState<NewProduct[]>([]);
   const [searching, setSearching] = useState(false);
+  /** A search has finished, so an empty list means no hits. */
+  const [searched, setSearched] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // "Bara i lager": instant search in the hourly cached stock list on the phone.
-  const stock = useSyncExternalStore(subscribeInStock, getInStockStatus);
-  useEffect(() => {
-    if (visible && inStockOnly) ensureInStock();
-  }, [visible, inStockOnly]);
-  const localResults = useMemo(
-    () => (inStockOnly ? searchInStock(query) : []),
-    [inStockOnly, query, stock]
-  );
+  /** The list's own width: the sheet is narrower than the window on iPad. */
+  const [listWidth, setListWidth] = useState(0);
+  const columns = productCardColumns(listWidth);
 
-  // Everything else: Produktsök, 300 ms after the last keystroke; a newer search
-  // cancels the older one.
+  const part = searchPart(partId);
+  const groups = part && !allGroups ? part.bidexCodes : NO_GROUPS;
+
+  // 300 ms after the last keystroke; a newer search cancels the older one.
+  // In a group the empty field lists all of it.
   useEffect(() => {
     const q = query.trim();
-    if (inStockOnly || q.length < 2) {
-      setRemoteResults([]);
+    setError(null);
+    setSearched(false);
+    if (!visible || q.length === 1 || (!q && groups.length === 0)) {
+      setResults([]);
       setSearching(false);
-      setError(null);
       return;
     }
     const controller = new AbortController();
     setSearching(true);
-    const timer = setTimeout(() => {
-      searchProducts(q, controller.signal)
-        .then((products) => {
-          setRemoteResults(products);
-          setError(null);
-        })
-        .catch((err: Error) => {
-          if (controller.signal.aborted) return;
-          setRemoteResults([]);
-          setError(err.message);
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setSearching(false);
-        });
-    }, 300);
+    const timer = setTimeout(
+      () => {
+        searchProducts({ query: q, groups, inStockOnly }, controller.signal)
+          .then((products) => {
+            if (controller.signal.aborted) return;
+            setResults(products.map(productFromSearch));
+            setSearched(true);
+          })
+          .catch((err: Error) => {
+            if (controller.signal.aborted) return;
+            setResults([]);
+            setError(err.message);
+          })
+          .finally(() => {
+            if (!controller.signal.aborted) setSearching(false);
+          });
+      },
+      q ? 300 : 0
+    );
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, inStockOnly]);
-
-  const results = inStockOnly ? localResults : remoteResults;
-  const stockNotice =
-    stock.state === 'error'
-      ? `Kunde inte hämta lagerlistan: ${stock.error}`
-      : stock.state !== 'ready'
-        ? 'Lagerlistan laddas…'
-        : null;
-  const notice = error ?? (inStockOnly && query.trim() ? stockNotice : null);
+  }, [visible, query, groups, inStockOnly]);
 
   const reset = () => {
     setQuery('');
     setName('');
     setPrice('');
+    setAllGroups(false);
   };
 
   const close = () => {
@@ -144,7 +142,7 @@ export function AddProductModal({ visible, standardProducts, onClose, onAdd }: P
                   quantity: product.quantity > 1 ? product.quantity : undefined,
                 })
               }
-              style={({ pressed }) => [styles.chip, pressed && styles.rowPressed]}
+              style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
             >
               <Text style={styles.chipText}>
                 {`${product.quantity > 1 ? `${product.quantity} st ` : ''}${product.name}${product.price !== undefined ? ` · ${product.price} kr` : ''}`}
@@ -157,7 +155,9 @@ export function AddProductModal({ visible, standardProducts, onClose, onAdd }: P
           <Ionicons name="search" size={17} color={colors.textFaint} />
           <TextInput
             style={styles.search}
-            placeholder="Sök namn, artikelnummer eller EAN…"
+            placeholder={
+              groups.length > 0 ? `Sök i ${part!.name}…` : 'Sök namn, artikelnummer eller EAN…'
+            }
             placeholderTextColor={colors.textFaint}
             value={query}
             onChangeText={setQuery}
@@ -179,7 +179,20 @@ export function AddProductModal({ visible, standardProducts, onClose, onAdd }: P
           <Text style={styles.checkLabel}>Bara i lager</Text>
           {searching ? <ActivityIndicator size="small" color={colors.accentLight} /> : null}
         </Pressable>
-        {notice ? <Text style={styles.error}>{notice}</Text> : null}
+        {part ? (
+          <View style={styles.groupRow}>
+            {[false, true].map((all) => (
+              <Pressable
+                key={String(all)}
+                onPress={() => setAllGroups(all)}
+                style={[styles.chip, allGroups === all && styles.chipActive]}
+              >
+                <Text style={styles.chipText}>{all ? 'Alla grupper' : part.name}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        {error ? <Text style={styles.error}>{error}</Text> : null}
         <View style={styles.form}>
           <TextInput
             style={[styles.input, styles.inputName]}
@@ -207,35 +220,41 @@ export function AddProductModal({ visible, standardProducts, onClose, onAdd }: P
           </FitPressable>
         ) : null}
         <FlatList style={webScroll}
+          // FlatList can't change its number of columns, so a new number makes a new list.
+          key={columns}
+          numColumns={columns}
+          columnWrapperStyle={columns > 1 ? styles.cardRow : undefined}
+          onLayout={(event) => setListWidth(event.nativeEvent.layout.width)}
           data={results}
           keyExtractor={(item, index) => `${item.articleNumber}-${item.ean}-${index}`}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           contentContainerStyle={[styles.listContent, webScrollContent]}
-          renderItem={({ item }) => (
-            <Pressable
-              onPress={() => addProduct(productFromSearch(item, inStockOnly ? 1 : 0))}
-              style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-            >
-              <View style={styles.rowText}>
-                <Text style={styles.rowTitle} numberOfLines={2}>
-                  {item.name}
-                </Text>
-                <Text style={styles.rowMeta} numberOfLines={1}>
-                  {[
-                    item.supplier?.name,
-                    item.articleNumber && `Art ${item.articleNumber}`,
-                    item.ean && `EAN ${item.ean}`,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </Text>
+          renderItem={({ item, index }) => (
+            <>
+              <View style={columns > 1 && styles.cardCell}>
+                <ProductResultCard product={item} onPick={() => addProduct(item)} />
               </View>
-              <Text style={styles.rowPrice}>
-                {item.sellPrice > 0 ? `${item.sellPrice} kr` : '– kr'}
-              </Text>
-            </Pressable>
+              {/* An empty cell keeps a lone last card the same width. */}
+              {columns > 1 && index === results.length - 1 && index % columns === 0 ? (
+                <View style={styles.cardCell} />
+              ) : null}
+            </>
           )}
+          ListEmptyComponent={
+            searched ? (
+              <Text style={styles.empty}>
+                {inStockOnly ? 'Inget i lager matchar.' : 'Ingen produkt matchar.'}
+              </Text>
+            ) : null
+          }
+          ListFooterComponent={
+            groups.length > 0 && searched ? (
+              <FitPressable onPress={() => setAllGroups(true)} style={styles.allGroups}>
+                <Text style={styles.allGroupsText}>Sök i alla grupper</Text>
+              </FitPressable>
+            ) : null
+          }
         />
       </View>
     </Modal>

@@ -30,6 +30,8 @@ export type ProductChoice = {
   id: string;
   /** What the options are for, e.g. "Kedja". */
   part: string;
+  /** The price model part it is, when the AI named one; narrows the search for more options. */
+  partId?: string;
   /** Best match first. */
   options: Product[];
 };
@@ -128,6 +130,8 @@ export type StandardProduct = {
   price?: number;
   /** Added to the job automatically (Standardslang); otherwise only when needed (Eker). */
   auto: boolean;
+  /** Bike conditions, e.g. { bike_type: 'standard|hybrid' }; empty = every bike. */
+  conditions: Record<string, string>;
 };
 
 /** One bookable row from the price model: a part's action, a service package or an add-on. */

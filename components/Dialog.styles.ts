@@ -44,4 +44,34 @@ export const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     fontSize: fontSize.body,
   },
+  buttons: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+  },
+  button: {
+    minWidth: 90,
+    alignItems: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: radius.md,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  buttonText: {
+    color: colors.text,
+    fontFamily: fonts.semiBold,
+    fontSize: fontSize.body,
+  },
+  primary: {
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
+  },
+  primaryText: {
+    color: colors.onAccent,
+  },
+  pressed: {
+    opacity: 0.6,
+  },
 });

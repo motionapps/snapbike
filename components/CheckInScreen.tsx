@@ -9,7 +9,6 @@ import {
 import * as FileSystem from 'expo-file-system/legacy';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -35,6 +34,8 @@ import { analyzeTranscript, hasOpenAiKey, transcribeAudio } from '../lib/llm-com
 import { useOrderContext } from '../lib/orderContext';
 import { clearDraft, loadDraft, saveDraft } from '../lib/persist';
 import { setTaskSide, taskFromPriceItem } from '../lib/prices';
+import { heardWords, NOTHING_SPOKEN } from '../lib/spokenBike';
+import { useSpokenBike } from '../lib/useSpokenBike';
 import { useScrollToTop } from '../lib/scrollToTop';
 import { useTaskVoiceEdit } from '../lib/taskVoiceEdit';
 import { startWebSpeech, stopWebSpeech, webSpeechAvailable } from '../lib/speech';
@@ -64,8 +65,11 @@ import { CustomerModal } from './CustomerModal';
 import { CustomerSection } from './CustomerSection';
 import { DoneButton, LockedBanner, StepLock } from './StepDone';
 import { FitPressable } from './FitPressable';
+import { HeardBikeInfo } from './HeardBikeInfo';
 import { InspectionGuide } from './InspectionGuide';
 import { ManualBikeModal } from './ManualBikeModal';
+import { MarkedText } from './MarkedText';
+import { CAMERA_DENIED, Message, MessageDialog, MIC_DENIED } from './MessageDialog';
 import { MicButton, MicPhase } from './MicButton';
 import { PhotoCard } from './PhotoCard';
 import type { ProductChoicePatch } from './ProductChoices';
@@ -109,6 +113,7 @@ export function CheckInScreen({
     setItemKind,
     bikeAnalysis,
     setBikeAnalysis,
+    setSpokenBike,
     prices,
     inspection,
     setInspection,
@@ -122,6 +127,8 @@ export function CheckInScreen({
     setStepEmployees,
   } = useOrderContext();
 
+  const { hearBike, heardBike } = useSpokenBike();
+
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const photoBase64 = useRef<string | null>(null);
   // Bumped per photo so a slow analysis of an old photo can't overwrite a newer one.
@@ -133,6 +140,7 @@ export function CheckInScreen({
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [showDropIn, setShowDropIn] = useState(false);
   const [showBookings, setShowBookings] = useState(false);
+  const [message, setMessage] = useState<Message | null>(null);
   const [showChooseCustomer, setShowChooseCustomer] = useState(false);
   const [showManualBike, setShowManualBike] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
@@ -373,6 +381,7 @@ export function CheckInScreen({
     photoBase64.current = null;
     setItemKind(null);
     setBikeAnalysis({ status: 'idle' });
+    setSpokenBike(NOTHING_SPOKEN);
     setTranscript('');
     setTranscriptOpen(false);
     setTasks([]);
@@ -415,7 +424,7 @@ export function CheckInScreen({
   const takePhoto = useCallback(async () => {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert('Kamera', 'Ge appen tillgång till kameran i Inställningar.');
+      setMessage(CAMERA_DENIED);
       return;
     }
     setError('');
@@ -492,7 +501,7 @@ export function CheckInScreen({
     }
     const permission = await AudioModule.requestRecordingPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert('Mikrofon', 'Ge appen tillgång till mikrofonen i Inställningar.');
+      setMessage(MIC_DENIED);
       return;
     }
     await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
@@ -520,14 +529,16 @@ export function CheckInScreen({
       setTranscriptOpen(true);
 
       setPhase('analyzing');
-      const newTasks = await analyzeTranscript(text, prices, bike?.bike ?? null);
+      // First what the bike has, then the jobs with the parts that fit it.
+      const spoken = await hearBike(text);
+      const newTasks = await analyzeTranscript(text, prices, bike?.bike ?? null, spoken);
       setTasks((current) => [...current, ...newTasks]);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setPhase('idle');
     }
-  }, [recorder, useWebSpeech, prices, bike]);
+  }, [recorder, useWebSpeech, prices, bike, hearBike]);
 
   const findTask = useCallback((taskId: string) => tasks.find((task) => task.id === taskId), [tasks]);
   const replaceTask = useCallback(
@@ -542,6 +553,7 @@ export function CheckInScreen({
     findTask,
     onRefined: replaceTask,
     onError: setError,
+    onMicDenied: () => setMessage(MIC_DENIED),
     blocked: phase !== 'idle',
   });
 
@@ -603,9 +615,9 @@ export function CheckInScreen({
 
   const setSide = useCallback((taskId: string, side: Side) => {
     setTasks((current) =>
-      current.map((task) => (task.id === taskId ? setTaskSide(task, side) : task))
+      current.map((task) => (task.id === taskId ? setTaskSide(task, side, bike?.bike ?? null) : task))
     );
-  }, []);
+  }, [bike]);
 
   const pickTask = useCallback((item: PriceItem) => {
     setTasks((current) => [...current, taskFromPriceItem(item)]);
@@ -697,6 +709,7 @@ export function CheckInScreen({
                 if (phase === 'recording') void stopRecording();
               }}
             />
+            <HeardBikeInfo />
 
             {error ? (
               <View style={styles.errorBox}>
@@ -723,7 +736,11 @@ export function CheckInScreen({
                 />
               </Pressable>
               {transcriptOpen ? (
-                <Text style={styles.transcriptText}>{transcript}</Text>
+                <MarkedText
+                  text={transcript}
+                  words={heardWords(heardBike.heard)}
+                  style={styles.transcriptText}
+                />
               ) : null}
               {phase === 'analyzing' ? (
                 <WaveText text="Väljer arbeten…" style={styles.transcriptWaitText} />
@@ -808,6 +825,7 @@ export function CheckInScreen({
         onClose={() => setShowDropIn(false)}
         onSave={saveDropIn}
       />
+      <MessageDialog message={message} onClose={() => setMessage(null)} />
       <ChooseCustomerModal
         visible={showChooseCustomer}
         onClose={() => setShowChooseCustomer(false)}

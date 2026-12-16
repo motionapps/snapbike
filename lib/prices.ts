@@ -34,6 +34,8 @@ export type PricePart = {
   name: string;
   /** "front:front-rim|rear:rear-rim" → side-tagged inspection checklist ids. */
   inspectionItems: { side: string | null; id: string }[];
+  /** Product search groups (Bidex category codes) the part's products are in; empty = any group. */
+  bidexCodes: string[];
 };
 
 export const PARTS: PricePart[] = parseCsv(PRICE_MODEL_CSV.parts).map((row) => ({
@@ -47,9 +49,16 @@ export const PARTS: PricePart[] = parseCsv(PRICE_MODEL_CSV.parts).map((row) => (
       const [side, id] = item.includes(':') ? item.split(':') : [null, item];
       return { side, id };
     }),
+  bidexCodes: row.bidex_codes.split('|').filter(Boolean),
 }));
 
 const PART_BY_ID = new Map(PARTS.map((part) => [part.id, part]));
+
+/** The part, when its products have a group of their own in the product search. */
+export function searchPart(partId: string | undefined): PricePart | undefined {
+  const part = partId ? PART_BY_ID.get(partId) : undefined;
+  return part?.bidexCodes.length ? part : undefined;
+}
 
 export const ACTION_NAMES = new Map(
   parseCsv(PRICE_MODEL_CSV.actions).map((row) => [row.action_id, row.name])
@@ -83,6 +92,7 @@ parseCsv(PRICE_MODEL_CSV.standardProducts).forEach((row) => {
     quantity: Number(row.quantity) || 1,
     price: row.price ? Number(row.price) : undefined,
     auto: row.auto === 'true',
+    conditions: parseConditions(row.conditions),
   });
   STANDARD_PRODUCTS.set(key, list);
 });
@@ -213,10 +223,6 @@ function itemForTask(task: Pick<Task, 'title' | 'side'>): PriceItem | undefined 
   return PRICE_BY_TITLE.get(base);
 }
 
-/** The standard products of the price row a task was made from (none if it has no row). */
-export const standardProductsFor = (task: Pick<Task, 'title' | 'side'>): StandardProduct[] =>
-  itemForTask(task)?.standardProducts ?? [];
-
 /** Whether the task's row needs fram/bak/fram+bak. */
 export const needsSide = (task: Pick<Task, 'title' | 'side'>) =>
   itemForTask(task)?.bothPrice !== undefined;
@@ -224,24 +230,51 @@ export const needsSide = (task: Pick<Task, 'title' | 'side'>) =>
 /** Conditions that describe the whole bike; a known bike hides rows that don't fit. */
 const BIKE_CONDITIONS = ['gears', 'electric', 'bike_type'];
 
-function fitsBike(item: PriceItem, bike: BikeData['bike']): boolean {
-  const { gears, electric, bike_type } = item.conditions;
-  if (gears && gears !== bike.gears.back) return false;
-  if (electric === 'yes' && !bike.electric) return false;
-  if (bike_type === 'racer' && bike.bike_type !== 'road bike') return false;
-  if (bike_type === 'cargo' && bike.bike_type !== 'cargo bike') return false;
-  return true;
+/** bike_type values in the price model → the app's bike types. */
+const BIKE_TYPES: Record<string, BikeData['bike']['bike_type']> = {
+  standard: 'city bike',
+  hybrid: 'hybrid bike',
+  racer: 'road bike',
+  cargo: 'cargo bike',
+  mtb: 'mountain bike',
+  kids: 'kids bike',
+};
+
+/** Whether the bike meets one bike condition; "standard|hybrid" = any of them. */
+function meetsCondition(key: string, value: string, bike: BikeData['bike']): boolean {
+  return value.split('|').some((option) => {
+    if (key === 'gears') return option === bike.gears.back;
+    if (key === 'electric') return (option === 'yes') === bike.electric;
+    if (key === 'bike_type') return BIKE_TYPES[option] === bike.bike_type;
+    return false;
+  });
 }
 
+const fitsBike = (item: PriceItem, bike: BikeData['bike']): boolean =>
+  Object.entries(item.conditions).every(
+    ([key, value]) => !BIKE_CONDITIONS.includes(key) || meetsCondition(key, value, bike)
+  );
+
 /**
- * The standard chain is single speed, so it is left out on a derailleur bike
- * with more than one gear; the AI looks up a chain for that gear count instead.
+ * Only the standard products that fit the bike. On an unknown bike the ones
+ * with conditions are left out, rather than guessed.
  */
 function forBike(item: PriceItem, bike: BikeData['bike'] | null): PriceItem {
-  const geared = bike?.gears.back === 'external' && (bike.gear_count ?? 0) > 1;
-  return geared && item.partId === 'chain' && item.actionId === 'replace'
-    ? { ...item, standardProducts: [] }
-    : item;
+  const standardProducts = item.standardProducts.filter((product) =>
+    Object.entries(product.conditions).every(
+      ([key, value]) => !!bike && meetsCondition(key, value, bike)
+    )
+  );
+  return { ...item, standardProducts };
+}
+
+/** The standard products of the price row a task was made from that fit the bike. */
+export function standardProductsFor(
+  task: Pick<Task, 'title' | 'side'>,
+  bike: BikeData['bike'] | null
+): StandardProduct[] {
+  const item = itemForTask(task);
+  return item ? forBike(item, bike).standardProducts : [];
 }
 
 /** A bike type picked by hand; unset fields don't filter. */
@@ -286,6 +319,10 @@ export const PRICE_FILTERS: { label: string; rows: () => PriceItem[] }[] = [
  * type, side, loose wheel …) are always shown; the mechanic or AI picks.
  */
 export function pricesFor(kind: ItemKind | null, bike: BikeData['bike'] | null): PriceItem[] {
+  return rowsFor(kind, bike).map((item) => forBike(item, bike));
+}
+
+function rowsFor(kind: ItemKind | null, bike: BikeData['bike'] | null): PriceItem[] {
   const effectiveKind = kind ?? (bike ? 'bike' : null);
   if (!effectiveKind) return PRICE_LIST;
   switch (effectiveKind) {
@@ -303,7 +340,7 @@ export function pricesFor(kind: ItemKind | null, bike: BikeData['bike'] | null):
     case 'bike':
       return PRICE_LIST.filter(
         (item) => !item.conditions.item && (!bike || fitsBike(item, bike))
-      ).map((item) => forBike(item, bike));
+      );
   }
 }
 
@@ -385,7 +422,7 @@ export function taskFromPriceItem(item: PriceItem): Task {
  * its quantity, unless the AI set one). Inspection ids the AI didn't give come
  * from the part.
  */
-export function applyProductRules(task: Task, bike: BikeData['bike'] | null = null): Task {
+export function applyProductRules(task: Task, bike: BikeData['bike'] | null): Task {
   const row = itemForTask(task);
   if (!row) return task;
   const item = forBike(row, bike);
@@ -442,9 +479,9 @@ export function applyProductRules(task: Task, bike: BikeData['bike'] | null = nu
 }
 
 /** Sets a task's side (fram/bak/fram+bak) and reprices it. */
-export function setTaskSide(task: Task, side: Side): Task {
+export function setTaskSide(task: Task, side: Side, bike: BikeData['bike'] | null): Task {
   const item = itemForTask(task);
-  return item ? applyProductRules({ ...task, title: item.title, side }) : task;
+  return item ? applyProductRules({ ...task, title: item.title, side }, bike) : task;
 }
 
 /**

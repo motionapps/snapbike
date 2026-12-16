@@ -1,3 +1,5 @@
+import type { BikeData } from './bikeAnalysis';
+
 // Swedish display labels for the prototype's English option values.
 const LABELS: Record<string, string> = {
   'road bike': 'Racercykel',
@@ -21,6 +23,17 @@ const LABELS: Record<string, string> = {
   'foot brake': 'Fotbroms',
   other: 'Övrigt',
 };
+
+/** "12 växlar", "Shimano", "Elsystem Bosch": the bike's gear and electric system, for chips. */
+export function bikeSystemLabels(
+  bike: Pick<BikeData['bike'], 'gear_count' | 'gear_system' | 'electric_system'>
+): string[] {
+  return [
+    bike.gear_count ? `${bike.gear_count} ${bike.gear_count === 1 ? 'växel' : 'växlar'}` : '',
+    bike.gear_system ? `${bikeLabel(bike.gear_system)}${bike.gear_system === 'other' ? ' växelsystem' : ''}` : '',
+    bike.electric_system ? `Elsystem ${bike.electric_system}` : '',
+  ].filter(Boolean);
+}
 
 /** The Swedish label of a bike option value; unknown values are shown as is. */
 export const bikeLabel = (value: string) => LABELS[value] ?? value;

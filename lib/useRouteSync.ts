@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { notify } from './confirm';
 import { buildPath, JobRef, Page, parsePath, Router } from './router';
 import { fetchJobByIdPrefix } from './supabase';
 import { Job } from './types';
@@ -18,6 +17,8 @@ type Options = {
   loadJob: (job: Job) => void;
   /** Opens the job in the Jobb tab; null closes it. */
   showJob: (id: string | null) => void;
+  /** The bike in the URL could not be opened. */
+  onError: (message: string) => void;
 };
 
 /**
@@ -33,6 +34,7 @@ export function useRouteSync({
   ready,
   loadJob,
   showJob,
+  onError,
 }: Options): void {
   const route = parsePath(path);
   const seenPath = useRef(path);
@@ -88,7 +90,7 @@ export function useRouteSync({
       .catch((err) => {
         if (cancelled) return;
         setWanted(null);
-        notify('Kunde inte öppna cykeln', err instanceof Error ? err.message : String(err));
+        onError(err instanceof Error ? err.message : String(err));
       });
     return () => {
       cancelled = true;

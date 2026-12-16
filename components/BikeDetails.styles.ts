@@ -9,9 +9,17 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 13,
   },
+  headerTexts: {
+    flex: 1,
+    gap: 2,
+  },
+  headerSystems: {
+    color: colors.ok,
+    fontSize: fontSize.small,
+    fontFamily: fonts.semiBold,
+  },
   headerText: {
     fontSize: fontSize.body,
-    flex: 1,
     color: colors.text,
     fontFamily: fonts.semiBold,
   },
@@ -131,6 +139,21 @@ export const styles = StyleSheet.create({
   rowValueStacked: {
     fontSize: fontSize.body,
     lineHeight: 20,
+  },
+  valueTexts: {
+    flex: 1,
+  },
+  // In a column beside an icon, so it must not stretch to the column's height.
+  valueText: {
+    flex: 0,
+  },
+  valueSet: {
+    color: colors.ok,
+  },
+  fromRecording: {
+    color: colors.textSecondary,
+    fontSize: fontSize.small,
+    fontFamily: fonts.regular,
   },
   rowValueWrap: {
     flex: 1,

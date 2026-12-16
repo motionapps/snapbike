@@ -6,12 +6,12 @@ import {
   InspectionState,
   InspectionStatus,
 } from '../inspection';
-import { applyProductRules, priceCsvFor, sideLabel } from '../prices';
+import { applyProductRules, PARTS, priceCsvFor, searchPart, sideLabel } from '../prices';
 import { SERVICE_GUIDE } from '../servicePackage';
 import { BikeData } from '../bikeAnalysis';
 import { bikeLabel } from '../bikeLabels';
+import { NOTHING_SPOKEN, SpokenBike, withSpoken } from '../spokenBike';
 import { callServiceAi } from '../bikeofficeApi';
-import { searchInStock } from '../inStockCache';
 import { productFromSearch, searchProducts, SearchProduct } from '../productSearch';
 import { NewProduct, Product, Task, PriceItem, Side, uid } from '../types';
 
@@ -38,6 +38,10 @@ export async function transcribeAudio(audioUri: string): Promise<string> {
   return json.text;
 }
 
+/** The parts whose products have a group of their own in the product search. */
+const SEARCH_PARTS = PARTS.filter((part) => part.bidexCodes.length > 0);
+const PART_ID_SCHEMA = { type: 'string', enum: SEARCH_PARTS.map((part) => part.id) };
+
 const SEARCH_STOCK_TOOL = {
   name: 'search_stock',
   description:
@@ -45,15 +49,23 @@ const SEARCH_STOCK_TOOL = {
     'lager i leverantörernas katalog (beställningsvaror). Returnerar namn, ' +
     'artikelnummer, pris (kr) och lagersaldo (1 = i lager, 0 = beställningsvara). Använd ' +
     'bara när mekanikern nämnt ett produktnamn eller en typ/specifikation, eller när ' +
-    'cykelns växlar eller elsystem är angivna. Sök med få, ' +
-    'centrala ord (t.ex. "kedja sram force", "gp5000 25", "bromsbelägg shimano"). ' +
+    'cykelns växlar eller elsystem är angivna. Ange partId så söks bara delens ' +
+    'produktgrupp. Sök då utan delens namn, med få, centrala ord (partId chain: ' +
+    '"sram force", partId tire: "gp5000 25"). Siffror måste stå i produktnamnet, ' +
+    'så skriv "12", inte "12-delad". ' +
     'Gör en ny sökning med andra ord bara om den första inte gav någon rimlig träff.',
   input_schema: {
     type: 'object' as const,
     properties: {
       query: {
         type: 'string',
-        description: 'Sökord, t.ex. produkttyp + märke + modell/dimension.',
+        description: 'Sökord, t.ex. märke + modell/dimension.',
+      },
+      partId: {
+        ...PART_ID_SCHEMA,
+        description:
+          `Delen som söks: ${SEARCH_PARTS.map((part) => `${part.id} = ${part.name}`).join(', ')}. ` +
+          'Utelämna om ingen passar.',
       },
     },
     required: ['query'],
@@ -134,6 +146,7 @@ const JOB_ITEM_SCHEMA = {
         type: 'object',
         properties: {
           part: { type: 'string', description: 'Delen det gäller, t.ex. "Kedja".' },
+          partId: { ...PART_ID_SCHEMA, description: 'Samma partId som i sökningen.' },
           options: {
             type: 'array',
             description: 'De 2–6 produkter som passar bäst, bästa först.',
@@ -209,7 +222,7 @@ type ToolTask = {
   price: number;
   severity?: 'kritisk' | 'normal';
   products: ToolProduct[];
-  productChoices?: { part: string; options: ToolProduct[] }[];
+  productChoices?: { part: string; partId?: string; options: ToolProduct[] }[];
   side?: 'fram' | 'bak' | 'fram+bak';
   inspectionItemIds?: string[];
 };
@@ -261,7 +274,7 @@ const BIKE_RULES =
   'för cykeln räknas det som en specifikation. Sök då delar till jobb som byter ' +
   'drivlinedelar (kedja, kassett, växel, växelreglage) även om mekanikern inte ' +
   'nämnt någon produkt, och ta med växelsystemets namn och antalet växlar i ' +
-  'sökningen (t.ex. "kedja shimano 12"). Föreslå BARA delar för exakt det ' +
+  'sökningen (t.ex. partId chain, "shimano 12"). Föreslå BARA delar för exakt det ' +
   'antalet växlar och det systemet: 12 växlar och Shimano → endast Shimano ' +
   '12-delade kedjor och kassetter. Växelsystem "Övrigt" = sök utan ' +
   'systemnamn. Vid navväxel gäller antalet växlarna i navet, inte kedjan. ' +
@@ -355,34 +368,42 @@ const MAX_TOOL_ROUNDS = 8;
  */
 const hitByArticle = new Map<string, NewProduct>();
 
+/** In-stock products first; if none match, the suppliers' order items. */
+async function searchGroups(query: string, groups: string[]): Promise<SearchProduct[]> {
+  const [inStock, all] = await Promise.all([
+    searchProducts({ query, groups, inStockOnly: true }),
+    searchProducts({ query, groups, inStockOnly: false }),
+  ]);
+  return inStock.length > 0 ? inStock : all;
+}
+
 /**
- * search_stock: the store's in-stock products (cached on the phone) first; if
- * none match, BikeOffice product search, whose hits are order items.
+ * search_stock: BikeOffice product search in the part's group, or in every
+ * group when the part has none or nothing in it matches.
  */
-async function searchStock(query: string): Promise<string> {
-  const toResult = (stock: number) => (p: SearchProduct) => {
-    hitByArticle.set(p.articleNumber, productFromSearch(p, stock));
-    return {
-      name: p.name,
-      articleNumber: p.articleNumber,
-      price: p.sellPrice > 0 ? p.sellPrice : 0,
-      stock,
-    };
-  };
-  const inStock = searchInStock(query, 12);
-  if (inStock.length > 0) return JSON.stringify(inStock.map(toResult(1)));
+async function searchStock({ query = '', partId }: { query?: string; partId?: string }): Promise<string> {
+  const words = query.trim();
+  if (!words) return 'Ange sökord.';
   try {
-    const products = await searchProducts(query);
-    return JSON.stringify(products.slice(0, 12).map(toResult(0)));
+    const groups = searchPart(partId)?.bidexCodes ?? [];
+    let products = await searchGroups(words, groups);
+    if (products.length === 0 && groups.length > 0) products = await searchGroups(words, []);
+    return JSON.stringify(
+      products.slice(0, 12).map((hit) => {
+        const product = productFromSearch(hit);
+        hitByArticle.set(hit.articleNumber, product);
+        const { name, articleNumber, price, stock } = product;
+        return { name, articleNumber, price, stock };
+      })
+    );
   } catch (err) {
     return `Sökningen misslyckades: ${err instanceof Error ? err.message : String(err)}`;
   }
 }
 
 /**
- * Runs a Claude tool loop: the model may call search_stock (in-stock cache,
- * then BikeOffice product search) any number of times before it must deliver its
- * structured answer via the given final tool.
+ * Runs a Claude tool loop: the model may call search_stock any number of times
+ * before it must deliver its structured answer via the given final tool.
  */
 async function runToolLoop(
   system: string,
@@ -434,7 +455,7 @@ async function runToolLoop(
         searches.map(async (block) => ({
           type: 'tool_result' as const,
           tool_use_id: block.id ?? '',
-          content: await searchStock(String((block.input as { query?: string })?.query ?? '')),
+          content: await searchStock(block.input ?? {}),
         }))
       );
       messages.push({
@@ -455,16 +476,19 @@ async function runToolLoop(
   throw new Error(errorText);
 }
 
-/** The bike's hand-picked gear and electric system for the prompt, ending in a blank line; '' if none. */
-function bikeSystemText(bike: BikeData['bike'] | null): string {
-  if (!bike) return '';
-  const electricSystem = bike.electric ? bike.electric_system : undefined;
-  if (!bike.gear_count && !bike.gear_system && !electricSystem) return '';
+/**
+ * The bike's gear and electric system for the prompt, ending in a blank line;
+ * '' if none. What a recording said fills in what the bike info doesn't have.
+ */
+function bikeSystemText(bike: BikeData['bike'] | null, spoken: SpokenBike = NOTHING_SPOKEN): string {
+  const known = bike ? withSpoken(bike, spoken) : spoken;
+  const electricSystem = !bike || bike.electric ? known.electric_system : undefined;
+  if (!known.gear_count && !known.gear_system && !electricSystem) return '';
   return [
-    'Cykelns växlar och elsystem (valt av personalen):',
-    `- Växeltyp bak: ${bikeLabel(bike.gears.back)}`,
-    ...(bike.gear_count ? [`- Antal växlar: ${bike.gear_count}`] : []),
-    ...(bike.gear_system ? [`- Växelsystem: ${bikeLabel(bike.gear_system)}`] : []),
+    'Cykelns växlar och elsystem (angivet av personalen):',
+    ...(bike ? [`- Växeltyp bak: ${bikeLabel(bike.gears.back)}`] : []),
+    ...(known.gear_count ? [`- Antal växlar: ${known.gear_count}`] : []),
+    ...(known.gear_system ? [`- Växelsystem: ${bikeLabel(known.gear_system)}`] : []),
     ...(electricSystem ? [`- Elsystem: ${electricSystem}`] : []),
     '\n',
   ].join('\n');
@@ -477,11 +501,13 @@ function bikeSystemText(bike: BikeData['bike'] | null): string {
 export async function analyzeTranscript(
   transcript: string,
   prices: PriceItem[],
-  bike: BikeData['bike'] | null
+  bike: BikeData['bike'] | null,
+  /** Heard in a recording and not yet in the bike info. */
+  spoken: SpokenBike
 ): Promise<Task[]> {
   const input = (await runToolLoop(
     systemPrompt(prices),
-    bikeSystemText(bike) + transcript,
+    bikeSystemText(bike, spoken) + transcript,
     JOB_LIST_TOOL,
     'Claude returnerade ingen jobblista.'
   )) as { tasks?: ToolTask[] };
@@ -502,6 +528,7 @@ export async function tasksFromInspection(
   transcript: string,
   prices: PriceItem[],
   bike: BikeData['bike'] | null,
+  spoken: SpokenBike,
   /** Tasks already agreed at Mottagning; remarks they cover are skipped. */
   intakeTasks: Task[] = []
 ): Promise<Task[]> {
@@ -530,7 +557,7 @@ export async function tasksFromInspection(
       transcript.trim()
     );
   }
-  return analyzeTranscript(parts.join('\n'), prices, bike);
+  return analyzeTranscript(parts.join('\n'), prices, bike, spoken);
 }
 
 /**
@@ -556,8 +583,9 @@ export async function refineTask(
       severity: task.severity,
       side: task.side ? sideLabel(task.side) : undefined,
       products: task.products.map(toToolProduct),
-      productChoices: choices.map(({ part, options }) => ({
+      productChoices: choices.map(({ part, partId, options }) => ({
         part,
+        partId,
         options: options.map(toToolProduct),
       })),
     },
@@ -636,9 +664,10 @@ function mapTask(task: ToolTask): Task {
       VALID_ITEM_IDS.has(id)
     ),
     products: (task.products ?? []).map(mapProduct),
-    productChoices: (task.productChoices ?? []).map(({ part, options }) => ({
+    productChoices: (task.productChoices ?? []).map(({ part, partId, options }) => ({
       id: uid(),
       part,
+      partId,
       options: (options ?? []).map(mapProduct),
     })),
   };

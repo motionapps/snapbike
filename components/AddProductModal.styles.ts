@@ -132,39 +132,44 @@ export const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: 20,
     paddingBottom: 40,
-    gap: 8,
+    gap: 10,
   },
-  row: {
+  cardRow: {
+    gap: 10,
+  },
+  cardCell: {
+    flex: 1,
+    minWidth: 0,
+  },
+  groupRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
+    flexWrap: 'wrap',
+    gap: 8,
+    marginHorizontal: 20,
+    marginBottom: 12,
   },
-  rowPressed: {
+  chipActive: {
+    borderColor: colors.accentLight,
     backgroundColor: colors.cardRaised,
   },
-  rowText: {
-    flex: 1,
-    gap: 2,
-  },
-  rowTitle: {
+  empty: {
+    paddingVertical: 12,
+    color: colors.textSecondary,
     fontSize: fontSize.body,
     fontFamily: fonts.regular,
-    color: colors.text,
+    textAlign: 'center',
   },
-  rowMeta: {
-    color: colors.textFaint,
-    fontSize: fontSize.small, fontFamily: fonts.regular,
+  allGroups: {
+    marginTop: 4,
+    paddingVertical: 12,
+    alignItems: 'center',
   },
-  rowPrice: {
+  allGroupsText: {
+    color: colors.accentLight,
     fontSize: fontSize.body,
-    color: colors.textSecondary,
     fontFamily: fonts.semiBold,
+  },
+  pressed: {
+    opacity: 0.6,
   },
 });

@@ -37,6 +37,7 @@ import { CategoryCard } from './CategoryCard';
 import { DoneButton, LockedBanner, StepLock, useSetStepDone, useStepLocked } from './StepDone';
 import { useStaff } from './StaffProvider';
 import { StepEmployeePicker, useEnsureStepEmployee } from './StepEmployee';
+import { Message, MessageDialog, MIC_DENIED } from './MessageDialog';
 import { ChecklistRow, TaskDetailModal } from './TaskChecklist';
 import type { ProductChoicePatch } from './ProductChoices';
 import { ProductLine } from './ProductDetail';
@@ -113,6 +114,7 @@ export function JobListScreen({ active }: { active: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [smsFailed, setSmsFailed] = useState(false);
+  const [message, setMessage] = useState<Message | null>(null);
   const [showAddTask, setShowAddTask] = useState(false);
   const [previewToken, setPreviewToken] = useState<string | null>(null);
 
@@ -173,6 +175,7 @@ export function JobListScreen({ active }: { active: boolean }) {
       <ChecklistRow
         key={task.id}
         task={task}
+        bike={bike}
         onSetDone={(done) => patchTask(task.id, { done })}
         onChangeChoices={(patch) => patchTask(task.id, patch)}
         onOpen={() => setOpenTaskId(task.id)}
@@ -231,8 +234,8 @@ export function JobListScreen({ active }: { active: boolean }) {
   );
 
   const setSide = useCallback(
-    (taskId: string, side: Side) => changeTask(taskId, (task) => setTaskSide(task, side)),
-    [changeTask]
+    (taskId: string, side: Side) => changeTask(taskId, (task) => setTaskSide(task, side, bike)),
+    [changeTask, bike]
   );
 
   // Mottagning tasks are edited here too; they were agreed at Mottagning, so
@@ -263,11 +266,12 @@ export function JobListScreen({ active }: { active: boolean }) {
     findTask,
     onRefined: replaceTask,
     onError: setError,
+    onMicDenied: () => setMessage(MIC_DENIED),
   });
 
   const receptionHandlers = {
     onSetSide: (taskId: string, side: Side) =>
-      changeReceptionTask(taskId, (task) => setTaskSide(task, side)),
+      changeReceptionTask(taskId, (task) => setTaskSide(task, side, bike)),
     onRemove: (taskId: string) => setTasks((current) => current.filter((t) => t.id !== taskId)),
     onAddProduct: (taskId: string, product: NewProduct) =>
       changeReceptionTask(taskId, (task) => ({
@@ -580,6 +584,7 @@ export function JobListScreen({ active }: { active: boolean }) {
         onClose={() => setShowAddTask(false)}
         onPick={pickTask}
       />
+      <MessageDialog message={message} onClose={() => setMessage(null)} />
       <CustomerPreviewModal token={previewToken} onClose={() => setPreviewToken(null)} />
     </View>
   );

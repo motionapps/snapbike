@@ -2,6 +2,7 @@ import { Dispatch, SetStateAction, createContext, useContext } from 'react';
 import type { BikeAnalysisState } from '../components/BikeDetails';
 import type { StepEmployees } from './employees';
 import type { InspectionState } from './inspection';
+import type { SpokenBike } from './spokenBike';
 import { ItemKind, JobComments, JobListSendState, JobStatus, Task, OrderInfo, PriceItem } from './types';
 
 /**
@@ -27,6 +28,9 @@ export type OrderContextValue = {
   setItemKind: Dispatch<SetStateAction<ItemKind | null>>;
   bikeAnalysis: BikeAnalysisState;
   setBikeAnalysis: Dispatch<SetStateAction<BikeAnalysisState>>;
+  /** Gears and electric system heard in a recording, waiting to go into the bike info. */
+  spokenBike: SpokenBike;
+  setSpokenBike: Dispatch<SetStateAction<SpokenBike>>;
   /** Price rows that apply to the item kind and bike. */
   prices: PriceItem[];
   /** Besiktning checklist of the current bike; auto-saved with the rest of the job. */

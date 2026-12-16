@@ -17,5 +17,7 @@ gears=external,utanpåliggande växlar
 electric=yes,elcykel
 bike_type=racer,racer
 bike_type=cargo,lådcykel
+bike_type=standard,stadscykel
+bike_type=hybrid,hybridcykel
 item=trolley,barnvagn
 item=part,lös del

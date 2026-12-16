@@ -10,14 +10,12 @@ import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { confirmDestructive } from '../lib/confirm';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   analyzeInspection,
@@ -45,7 +43,10 @@ for (const section of INSPECTION_TEMPLATE) {
 }
 import { startWebSpeech, stopWebSpeech, webSpeechAvailable } from '../lib/speech';
 import { useScrollToTop } from '../lib/scrollToTop';
+import { useSpokenBike } from '../lib/useSpokenBike';
 import { colors } from '../lib/theme';
+import { HeardBikeInfo } from './HeardBikeInfo';
+import { Message, MessageDialog, MIC_DENIED } from './MessageDialog';
 import { ImagePreviewModal } from './ImagePreviewModal';
 import { JobNotesModal } from './JobNotesModal';
 import { MicButton, MicPhase } from './MicButton';
@@ -94,7 +95,9 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
     setInspectionTranscript,
     setHoldSave,
     bikeAnalysis,
+    spokenBike,
   } = useOrderContext();
+  const { hearBike } = useSpokenBike();
   // Only the items that apply to this bike (gear system, suspension, type).
   const bike = bikeAnalysis.status === 'ready' ? bikeAnalysis.bike.bike : null;
   const template = useMemo(() => inspectionTemplateFor(bike), [bike]);
@@ -141,6 +144,7 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
   const sectionY = useRef<Record<string, number>>({});
   const [previewUri, setPreviewUri] = useState<string | null>(null);
   const [showHelp, setShowHelp] = useState(false);
+  const [message, setMessage] = useState<Message | null>(null);
   // Hold ✓ or ⚠ on an item to speak a comment into its note field.
   const [dictation, setDictation] = useState<{
     itemId: string;
@@ -193,7 +197,7 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
       }
       const permission = await AudioModule.requestRecordingPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert('Mikrofon', 'Ge appen tillgång till mikrofonen i Inställningar.');
+        setMessage(MIC_DENIED);
         return false;
       }
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
@@ -233,7 +237,7 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
       setInspectionTranscript((current) => `${current} ${text}`.trim());
 
       setPhase('analyzing');
-      const found = await analyzeInspection(text);
+      const [found] = await Promise.all([analyzeInspection(text), hearBike(text)]);
       // Items that don't apply to this bike are ignored.
       const applicable: InspectionState = {};
       for (const [id, result] of Object.entries(found)) {
@@ -246,7 +250,7 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
     } finally {
       setPhase('idle');
     }
-  }, [endCapture, setInspectionTranscript, itemIds]);
+  }, [endCapture, setInspectionTranscript, itemIds, hearBike]);
 
   /** Long press on ✓/⚠: set that status and start listening for a comment. */
   const startDictation = useCallback(
@@ -352,7 +356,7 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
     setMicError('');
     setCreatingTasks(true);
     try {
-      const newTasks = await tasksFromInspection(issues, inspectionTranscript, prices, bike, tasks);
+      const newTasks = await tasksFromInspection(issues, inspectionTranscript, prices, bike, spokenBike, tasks);
       // A recreated list is unsent again.
       if (order.bookingId) await clearJobListSent(order.bookingId);
       setJobListSend((current) =>
@@ -366,9 +370,9 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
     } finally {
       setCreatingTasks(false);
     }
-  }, [issues, inspectionTranscript, prices, bike, tasks, order.bookingId, setInspectionTasks, setJobListSend, setInspectionDone, goToJobList]);
+  }, [issues, inspectionTranscript, prices, bike, spokenBike, tasks, order.bookingId, setInspectionTasks, setJobListSend, setInspectionDone, goToJobList]);
 
-  const createTasks = useCallback(async () => {
+  const finishInspection = useCallback(async () => {
     // Klar needs to know who did the inspection; Avbryt in the picker stops here.
     try {
       if (!(await ensureStepEmployee())) return;
@@ -384,17 +388,20 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
         .catch((err) => setMicError(err instanceof Error ? err.message : String(err)));
       return;
     }
-    if (inspectionTasks.length === 0) {
-      void runCreateTasks();
+    void runCreateTasks();
+  }, [issues.length, runCreateTasks, setInspectionDone, goToJobList, ensureStepEmployee]);
+
+  const createTasks = useCallback(() => {
+    if (issues.length === 0 || inspectionTasks.length === 0) {
+      void finishInspection();
       return;
     }
-    confirmDestructive(
-      'Du har redan skapat en jobblista',
-      'Är du säker på att du vill skapa den igen?',
-      'Skapa igen',
-      () => void runCreateTasks()
-    );
-  }, [issues.length, inspectionTasks.length, runCreateTasks, setInspectionDone, goToJobList, ensureStepEmployee]);
+    setMessage({
+      title: 'Du har redan skapat en jobblista',
+      text: 'Är du säker på att du vill skapa den igen?',
+      confirm: { label: 'Skapa igen', onPress: () => void finishInspection() },
+    });
+  }, [issues.length, inspectionTasks.length, finishInspection]);
 
   return (
     <View style={styles.root}>
@@ -467,6 +474,7 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
               }}
               labels={MIC_LABELS}
             />
+            <HeardBikeInfo />
             <Pressable onPress={() => setShowHelp(true)} hitSlop={8} style={styles.helpButton}>
               <Ionicons name="information-circle-outline" size={22} color={colors.textSecondary} />
             </Pressable>
@@ -663,7 +671,7 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
 
             {!stepLocked ? (
               <FitPressable
-                onPress={() => void createTasks()}
+                onPress={createTasks}
                 disabled={creatingTasks}
                 style={[styles.createTasks, creatingTasks && styles.createTasksBusy]}
               >
@@ -698,6 +706,7 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
           <DoneButton tab="inspect" />
         ) : null}
       </ScrollView>
+      <MessageDialog message={message} onClose={() => setMessage(null)} />
       <ImagePreviewModal uri={previewUri} onClose={() => setPreviewUri(null)} />
       <JobNotesModal
         entries={showHelp ? HELP_ENTRIES : null}

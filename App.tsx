@@ -30,6 +30,7 @@ import { InspectionScreen } from './components/InspectionScreen';
 import { JobListScreen } from './components/JobListScreen';
 import { JobNotesModal, NoteEntry } from './components/JobNotesModal';
 import { JobsScreen } from './components/JobsScreen';
+import { Message, MessageDialog } from './components/MessageDialog';
 import { MessagesScreen } from './components/MessagesScreen';
 import { PartOrdersProvider } from './components/PartOrders';
 import { SettingsScreen } from './components/SettingsScreen';
@@ -37,12 +38,12 @@ import { StaffProvider } from './components/StaffProvider';
 import { TagSearch } from './components/TagSearch';
 import { AuthProvider, useAuth } from './lib/auth/AuthProvider';
 import { EMPTY_STEP_EMPLOYEES, fetchStepEmployees, StepEmployees } from './lib/employees';
-import { startInStockSync } from './lib/inStockCache';
 import { InspectionState } from './lib/inspection';
 import { LoadRequest } from './lib/jobSnapshot';
 import { STEP_STATUS, StepTab, stepDone } from './lib/jobSteps';
 import { OrderContext } from './lib/orderContext';
 import { pricesFor } from './lib/prices';
+import { hasSpoken, NOTHING_SPOKEN, SpokenBike, withSpoken } from './lib/spokenBike';
 import { JobRef, Page, parsePath, Router, useAppRouter } from './lib/router';
 import { ScrollToTopContext, ScrollToTopRequest } from './lib/scrollToTop';
 import { fetchJobStatus, isStaff } from './lib/supabase';
@@ -103,6 +104,14 @@ function Root({ router }: { router: Router }) {
   const [bikeAnalysis, setBikeAnalysis] = useState<BikeAnalysisState>({
     status: 'idle',
   });
+  // What a recording said about the bike goes into its empty fields, as soon as there is a bike.
+  const [spokenBike, setSpokenBike] = useState<SpokenBike>(NOTHING_SPOKEN);
+  useEffect(() => {
+    if (bikeAnalysis.status !== 'ready' || !hasSpoken(spokenBike)) return;
+    const { bike } = bikeAnalysis;
+    setBikeAnalysis({ status: 'ready', bike: { ...bike, bike: withSpoken(bike.bike, spokenBike) } });
+    setSpokenBike(NOTHING_SPOKEN);
+  }, [bikeAnalysis, spokenBike]);
   const prices = useMemo(
     () => pricesFor(itemKind, bikeAnalysis.status === 'ready' ? bikeAnalysis.bike.bike : null),
     [itemKind, bikeAnalysis]
@@ -228,6 +237,7 @@ function Root({ router }: { router: Router }) {
   }, [order.bookingId]);
 
   const [openJob, setOpenJob] = useState<JobRef | null | undefined>(undefined);
+  const [message, setMessage] = useState<Message | null>(null);
   const [draftRestored, setDraftRestored] = useState(false);
   useRouteSync({
     router,
@@ -238,6 +248,7 @@ function Root({ router }: { router: Router }) {
     ready: draftRestored,
     loadJob: selectBike,
     showJob: (id) => setOpenJobRequest({ id, nonce: Date.now() }),
+    onError: (text) => setMessage({ title: 'Kunde inte öppna cykeln', text }),
   });
 
   // A deleted job can't stay the current bike.
@@ -298,6 +309,8 @@ function Root({ router }: { router: Router }) {
         setItemKind,
         bikeAnalysis,
         setBikeAnalysis,
+        spokenBike,
+        setSpokenBike,
         prices,
         inspection,
         setInspection,
@@ -314,6 +327,7 @@ function Root({ router }: { router: Router }) {
       }}
     >
       <View style={[styles.root, webPage]}>
+        <MessageDialog message={message} onClose={() => setMessage(null)} />
         <StatusBar style="light" />
 
         {topNav ? (
@@ -488,12 +502,6 @@ function AuthGate({ router }: { router: Router }) {
       cancelled = true;
     };
   }, [userId]);
-
-  // Keeps the store's in-stock list cached on the phone for the product search.
-  useEffect(() => {
-    if (!userId || !staff) return;
-    return startInStockSync(userId);
-  }, [userId, staff]);
 
   if (loading || (userId && staff === null)) {
     return (

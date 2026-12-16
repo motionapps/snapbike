@@ -7,11 +7,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { confirmDestructive } from '../lib/confirm';
 import { colors } from '../lib/theme';
 import { NewProduct, Side, Task, taskTotal } from '../lib/types';
 import { BikeData } from '../lib/bikeAnalysis';
 import { needsSide, sideLabel, standardProductsFor, taskWarnings } from '../lib/prices';
+import { recordProductUse } from '../lib/productSearch';
 import { AddProductModal } from './AddProductModal';
 import { FitPressable } from './FitPressable';
 import { ProductLine } from './ProductDetail';
@@ -112,14 +112,7 @@ export function TaskCard({
           ) : null}
         </View>
         <Pressable
-          onPress={() =>
-            confirmDestructive(
-              'Ta bort produkten',
-              'Är du säker på att du vill ta bort produkten?',
-              'Ja',
-              () => onRemove(task.id)
-            )
-          }
+          onPress={() => onRemove(task.id)}
           hitSlop={8}
           accessibilityLabel="Ta bort"
           style={styles.delete}
@@ -203,7 +196,7 @@ export function TaskCard({
         </View>
       ))}
 
-      <ProductChoices task={task} onChange={(patch) => onChangeChoices(task.id, patch)} />
+      <ProductChoices task={task} bike={bike} onChange={(patch) => onChangeChoices(task.id, patch)} />
 
       {task.products.length > 0 ? (
         <View style={styles.totalRow}>
@@ -220,10 +213,12 @@ export function TaskCard({
       </FitPressable>
       <AddProductModal
         visible={adding}
-        standardProducts={standardProductsFor(task)}
+        partId={task.partId}
+        standardProducts={standardProductsFor(task, bike)}
         onClose={() => setAdding(false)}
         onAdd={(product) => {
           onAddProduct(task.id, product);
+          recordProductUse(product);
           setAdding(false);
         }}
       />

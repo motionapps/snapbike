@@ -1,6 +1,5 @@
 import { AudioModule, setAudioModeAsync, type AudioRecorder } from 'expo-audio';
 import { useCallback, useState } from 'react';
-import { Alert } from 'react-native';
 import { BikeData } from './bikeAnalysis';
 import { hasOpenAiKey, refineTask, transcribeAudio } from './llm-communication/api';
 import { startWebSpeech, stopWebSpeech, webSpeechAvailable } from './speech';
@@ -13,6 +12,8 @@ type Options = {
   findTask: (taskId: string) => Task | undefined;
   onRefined: (taskId: string, updated: Task) => void;
   onError: (message: string) => void;
+  /** The app is not allowed to use the microphone. */
+  onMicDenied: () => void;
   /** Another recording is running on the screen; don't start one. */
   blocked?: boolean;
 };
@@ -21,7 +22,7 @@ type Options = {
  * Röstredigering av ett enskilt jobb: tryck mic på kortet, prata in
  * ändringen (t.ex. "föreslå andra Pirelli 28 mm"), tryck stopp.
  */
-export function useTaskVoiceEdit({ recorder, prices, bike, findTask, onRefined, onError, blocked }: Options) {
+export function useTaskVoiceEdit({ recorder, prices, bike, findTask, onRefined, onError, onMicDenied, blocked }: Options) {
   const [voiceEditId, setVoiceEditId] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   // Utan Whisper-nyckel: använd webbläsarens taligenkänning på webben i stället.
@@ -63,7 +64,7 @@ export function useTaskVoiceEdit({ recorder, prices, bike, findTask, onRefined, 
         } else {
           const permission = await AudioModule.requestRecordingPermissionsAsync();
           if (!permission.granted) {
-            Alert.alert('Mikrofon', 'Ge appen tillgång till mikrofonen i Inställningar.');
+            onMicDenied();
             return;
           }
           await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
@@ -76,7 +77,7 @@ export function useTaskVoiceEdit({ recorder, prices, bike, findTask, onRefined, 
         onError(err instanceof Error ? err.message : String(err));
       }
     },
-    [findTask, onRefined, onError, blocked, recorder, useWebSpeech, voiceEditId, recording, prices, bike]
+    [findTask, onRefined, onError, onMicDenied, blocked, recorder, useWebSpeech, voiceEditId, recording, prices, bike]
   );
 
   const voiceStateFor = (taskId: string): 'recording' | 'processing' | undefined =>

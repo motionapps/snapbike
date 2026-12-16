@@ -9,15 +9,27 @@ import { styles } from './PricesScreen.styles';
 
 const conditionText = (conditions: Record<string, string>) =>
   Object.entries(conditions)
-    .map(([key, value]) => CONDITION_LABELS.get(`${key}=${value}`) ?? `${key}=${value}`)
+    .map(([key, value]) =>
+      value
+        .split('|')
+        .map((option) => CONDITION_LABELS.get(`${key}=${option}`) ?? `${key}=${option}`)
+        .join('/')
+    )
     .join(', ');
 
 const standardText = (item: PriceItem) =>
   item.standardProducts
-    .map(
-      (p) =>
-        `${p.quantity > 1 ? `${p.quantity} st ` : ''}${p.name}${p.price !== undefined ? ` ${p.price} kr${p.auto ? '' : ' (vid behov)'}` : ''}`
-    )
+    .map((p) => {
+      const notes = [...(p.auto ? [] : ['vid behov']), conditionText(p.conditions)].filter(Boolean);
+      return [
+        p.quantity > 1 ? `${p.quantity} st` : '',
+        p.name,
+        p.price !== undefined ? `${p.price} kr` : '',
+        notes.length > 0 ? `(${notes.join(', ')})` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+    })
     .join(' · ');
 
 /** One text row: job rows sit under their part, so they show the action and the detail. */

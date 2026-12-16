@@ -1,6 +1,5 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { notify } from '../lib/confirm';
 import {
   PART_STATE_LABELS,
   PartOrder,
@@ -13,13 +12,14 @@ import {
 import { fetchJobStatus } from '../lib/supabase';
 import { colors, fonts, fontSize, statusColors } from '../lib/theme';
 import { JobStatus } from '../lib/types';
+import { Message, MessageDialog } from './MessageDialog';
 import { useStaff } from './StaffProvider';
 
 type PartOrdersValue = {
   /** null until the job has been saved: parts can't be marked yet. */
   jobId: string | null;
   orders: Map<string, PartOrder>;
-  /** Runs a part change, then reloads the parts and the job's status. */
+  /** Runs a part change, then reloads the parts and the job's status, also when the change failed. */
   run: (change: () => Promise<void>) => Promise<void>;
 };
 
@@ -66,10 +66,9 @@ export function PartOrdersProvider({
     async (change: () => Promise<void>) => {
       try {
         await change();
-      } catch (err) {
-        notify('Väntar på del', err instanceof Error ? err.message : String(err));
+      } finally {
+        await reload().catch(() => {});
       }
-      await reload().catch(() => {});
     },
     [reload]
   );
@@ -93,6 +92,7 @@ export function PartOrderSection({ productId }: { productId: string }) {
   const ctx = useContext(PartOrdersContext);
   const { loginEmployeeId, pickEmployee } = useStaff();
   const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<Message | null>(null);
   const order = ctx?.orders.get(productId);
   const state = order ? partState(order.status) : null;
 
@@ -108,8 +108,13 @@ export function PartOrderSection({ productId }: { productId: string }) {
       change = () => markPartWaiting(jobId, productId, employeeId);
     }
     setBusy(true);
-    await ctx.run(change);
-    setBusy(false);
+    try {
+      await ctx.run(change);
+    } catch (err) {
+      setMessage({ title: 'Väntar på del', text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setBusy(false);
+    }
   }, [ctx, busy, order, productId, loginEmployeeId, pickEmployee]);
 
   if (!ctx) return null;
@@ -137,6 +142,7 @@ export function PartOrderSection({ productId }: { productId: string }) {
           {busy ? <ActivityIndicator size="small" color={colors.accentLight} /> : null}
         </Pressable>
       )}
+      <MessageDialog message={message} onClose={() => setMessage(null)} />
     </View>
   );
 }

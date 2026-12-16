@@ -1,10 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { getItemLink } from '@hermodex/shared/shared-helpers/supplier-helpers/supplier_item_link';
-import { ReactNode, useState, useSyncExternalStore } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { Linking, Modal, Pressable, ScrollView, StyleProp, Text, View, ViewStyle } from 'react-native';
-import { confirmDestructive } from '../lib/confirm';
-import { findInStock, getInStockStatus, subscribeInStock } from '../lib/inStockCache';
-import { productImageUrl } from '../lib/productSearch';
+import { fetchStoreStock, productImageUrl } from '../lib/productSearch';
 import { colors } from '../lib/theme';
 import { Product } from '../lib/types';
 import { ImagePreviewModal } from './ImagePreviewModal';
@@ -58,34 +56,38 @@ function ProductDetailModal({
   onClose: () => void;
 }) {
   const [previewUri, setPreviewUri] = useState<string | null>(null);
-  const inStockStatus = useSyncExternalStore(subscribeInStock, getInStockStatus);
+  /** Our stock now; null until it is fetched, or when the store has no stock source. */
+  const [storeStock, setStoreStock] = useState<number | null>(null);
 
-  // A product saved before it kept its supplier gets it from the in-stock list.
-  const stocked = product?.articleNumber ? findInStock(product.articleNumber) : undefined;
-  const supplier = product?.supplier ?? stocked?.supplier?.name;
-  const ean = product?.ean ?? (stocked?.ean || undefined);
-  const imageUrl = product
-    ? productImageUrl({ ...product, supplier, ean, hasImage: product.hasImage ?? stocked?.hasImage })
-    : undefined;
+  const { supplier, ean, articleNumber } = product ?? {};
+  useEffect(() => {
+    setStoreStock(null);
+    if (!articleNumber) return;
+    let current = true;
+    fetchStoreStock(articleNumber, ean ?? '')
+      .then((stock) => {
+        if (current) setStoreStock(stock);
+      })
+      .catch((err) => console.warn('Store stock:', err instanceof Error ? err.message : String(err)));
+    return () => {
+      current = false;
+    };
+  }, [articleNumber, ean]);
+  // A link has no fallback for a missing photo, so only when there surely is one.
+  const imageUrl = product?.hasImage ? productImageUrl(product) : undefined;
   const supplierUrl =
     supplier && (ean || product?.articleNumber)
       ? getItemLink(supplier, ean ?? '', product?.articleNumber ?? '')
       : null;
 
-  // Our stock: the in-stock list now; before it has loaded, what the product was saved with.
-  const inStock =
-    product?.articleNumber && inStockStatus.state === 'ready'
-      ? stocked !== undefined
-      : product?.stock !== undefined
-        ? product.stock > 0
-        : undefined;
+  // Until the stock is fetched: what the product was saved with.
+  const stock = storeStock ?? product?.stock;
+  const inStock = stock === undefined ? undefined : stock > 0;
 
   const remove = () => {
     if (!product || !onRemove) return;
-    confirmDestructive('Ta bort produkt', `Ta bort ${product.name} från jobbet?`, 'Ta bort', () => {
-      onClose();
-      onRemove();
-    });
+    onClose();
+    onRemove();
   };
 
   return (

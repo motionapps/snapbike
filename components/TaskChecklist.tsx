@@ -12,6 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { BikeData } from '../lib/bikeAnalysis';
 import { colors } from '../lib/theme';
 import { Task, productTotal, taskTotal } from '../lib/types';
 import { CategoryCard } from './CategoryCard';
@@ -32,11 +33,13 @@ const SWIPE_THRESHOLD = 80;
  */
 export function ChecklistRow({
   task,
+  bike,
   onSetDone,
   onChangeChoices,
   onOpen,
 }: {
   task: Task;
+  bike: BikeData['bike'] | null;
   onSetDone: (done: boolean) => void;
   onChangeChoices: (patch: ProductChoicePatch) => void;
   onOpen: () => void;
@@ -94,7 +97,7 @@ export function ChecklistRow({
                   <Text style={[styles.rowProduct, done && styles.rowTextDone]}>{product.name}</Text>
                 </ProductLine>
               ))}
-              <ProductChoices task={task} onChange={onChangeChoices} />
+              <ProductChoices task={task} bike={bike} onChange={onChangeChoices} />
               {task.note ? (
                 <Text style={styles.rowNote} numberOfLines={1}>
                   {task.note}

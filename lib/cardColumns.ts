@@ -10,3 +10,8 @@ export function jobCardColumns(width: number): number {
 export function taskCardColumns(width: number): number {
   return width >= 1200 ? 2 : 1;
 }
+
+/** Product cards per row (Lägg till produkt, Välj komponent): two when there is room for the photos. */
+export function productCardColumns(width: number): number {
+  return width >= 700 ? 2 : 1;
+}

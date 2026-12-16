@@ -6,11 +6,14 @@ type Props = {
   children: ReactNode;
   /** Space between cards, both ways. */
   gap: number;
+  /** Cards per row; the task cards' own number when left out. */
+  columns?: number;
 };
 
-/** Lays task cards out in rows; more than one per row only on big screens. */
-export function TaskCardGrid({ children, gap }: Props) {
-  const columns = taskCardColumns(useWindowDimensions().width);
+/** Lays cards out in rows; task cards get more than one per row only on big screens. */
+export function TaskCardGrid({ children, gap, columns: givenColumns }: Props) {
+  const taskColumns = taskCardColumns(useWindowDimensions().width);
+  const columns = givenColumns ?? taskColumns;
   const items = Children.toArray(children);
   if (columns === 1) return <>{items}</>;
 

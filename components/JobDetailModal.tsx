@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { jobImageUrl } from '../lib/supabase';
+import { heardWords } from '../lib/spokenBike';
 import { colors, jobDetailColors } from '../lib/theme';
 import { Job, JobStatus, jobTotal, productTotal } from '../lib/types';
 
@@ -77,7 +78,9 @@ export function JobDetailModal({
     ? [
         { title: 'Mottagningstranskribering', text: job.transcript },
         { title: 'Besiktningstranskribering', text: job.inspectionTranscript },
-      ].filter((entry) => entry.text.trim() !== '')
+      ]
+        .filter((entry) => entry.text.trim() !== '')
+        .map((entry) => ({ ...entry, marked: heardWords(job.bike?.bike.from_recording) }))
     : [];
 
   // Navigation that switches tab waits until the modal is fully dismissed:

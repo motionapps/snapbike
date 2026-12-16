@@ -1,52 +1,52 @@
 // Auto-generated from assets/price-model/*.csv — regenerate with the snippet in assets/price-model/README.md
 export const PRICE_MODEL_CSV = {
-  parts: `part_id,parent_id,name,inspection_items
-wheel,,Hjul,front:front-rim|rear:rear-rim
-tire,wheel,Däck,front:front-tire|rear:rear-tire
-tubeless,tire,Tubeless,
-tube,wheel,Slang,front:front-tire|rear:rear-tire
-spokes,wheel,Ekrar,
-hub,wheel,Nav/hjullager,front:front-hub|rear:rear-hub
-brake,,Broms,front:front-brake|rear:rear-brake
-brake_pads,brake,Bromsbelägg,
-brake_disc,brake,Bromsskiva,
-brake_cable,brake,Bromsvajer,mid-cables
-brake_lever,brake,Bromsok/handtag/reglage,
-drivetrain,,Drivlina,
-chain,drivetrain,Kedja,drive-chain
-cassette,drivetrain,Kassett/frikrans,drive-cassette
-jockey_wheels,drivetrain,Rulltrissor,drive-derailleur
-chainring,drivetrain,Framdrev/klinga,drive-chainrings
-crankset,drivetrain,Vevparti,drive-chainrings
-crank_arm,crankset,Vevarm,
-bottom_bracket,drivetrain,Vevlager,drive-bb
-pedals,drivetrain,Pedaler,drive-pedals
-derailleur,drivetrain,Växel,drive-derailleur
-derailleur_hanger,derailleur,Växelöra,
-hub_gear,drivetrain,Navväxel,rear-hub
-shifter,drivetrain,Växelreglage,mid-cables
-shift_cable,drivetrain,Växelvajer,mid-cables
-cockpit,,Styrdel,mid-stem
-handlebar,cockpit,Styre,
-bar_tape,cockpit,Styrlinda,mid-bartape
-stem,cockpit,Styrstam,
-headset,cockpit,Styrlager,ground-headset
-grips,cockpit,Handtag,
-frame,,Ram,mid-frame
-saddle,frame,Sadel/sadelstolpe,mid-saddle
-kickstand,frame,Stöd,mid-kickstand
-accessories,,Tillbehör,mid-accessories
-fender,accessories,Stänkskärm,
-rack,accessories,Pakethållare,
-light,accessories,Belysning,
-chain_guard,accessories,Kedjeskydd,
-skirt_guard,accessories,Kjolskydd,
-basket,accessories,Korg,
-child_seat,accessories,Barnstol,
-lock,accessories,Lås,
-electric,,Elsystem,
-display,electric,Display,
-other,,Övrigt,`,
+  parts: `part_id,parent_id,name,inspection_items,bidex_codes
+wheel,,Hjul,front:front-rim|rear:rear-rim,204060|204070|204020
+tire,wheel,Däck,front:front-tire|rear:rear-tire,204040
+tubeless,tire,Tubeless,,204080|204090
+tube,wheel,Slang,front:front-tire|rear:rear-tire,204050
+spokes,wheel,Ekrar,,204020
+hub,wheel,Nav/hjullager,front:front-hub|rear:rear-hub,204030
+brake,,Broms,front:front-brake|rear:rear-brake,
+brake_pads,brake,Bromsbelägg,,203070
+brake_disc,brake,Bromsskiva,,203050
+brake_cable,brake,Bromsvajer,mid-cables,203080
+brake_lever,brake,Bromsok/handtag/reglage,,203060|203020
+drivetrain,,Drivlina,,
+chain,drivetrain,Kedja,drive-chain,202050
+cassette,drivetrain,Kassett/frikrans,drive-cassette,202060
+jockey_wheels,drivetrain,Rulltrissor,drive-derailleur,202190
+chainring,drivetrain,Framdrev/klinga,drive-chainrings,202010
+crankset,drivetrain,Vevparti,drive-chainrings,202020
+crank_arm,crankset,Vevarm,,202030|202020
+bottom_bracket,drivetrain,Vevlager,drive-bb,202040|202140
+pedals,drivetrain,Pedaler,drive-pedals,2023
+derailleur,drivetrain,Växel,drive-derailleur,202110|202120
+derailleur_hanger,derailleur,Växelöra,,202099
+hub_gear,drivetrain,Navväxel,rear-hub,202130
+shifter,drivetrain,Växelreglage,mid-cables,202150
+shift_cable,drivetrain,Växelvajer,mid-cables,202160
+cockpit,,Styrdel,mid-stem,
+handlebar,cockpit,Styre,,205010
+bar_tape,cockpit,Styrlinda,mid-bartape,205030
+stem,cockpit,Styrstam,,205020
+headset,cockpit,Styrlager,ground-headset,201050
+grips,cockpit,Handtag,,205030
+frame,,Ram,mid-frame,
+saddle,frame,Sadel/sadelstolpe,mid-saddle,2060
+kickstand,frame,Stöd,mid-kickstand,208040
+accessories,,Tillbehör,mid-accessories,
+fender,accessories,Stänkskärm,,208010
+rack,accessories,Pakethållare,,208050
+light,accessories,Belysning,,2070
+chain_guard,accessories,Kedjeskydd,,208020
+skirt_guard,accessories,Kjolskydd,,208030
+basket,accessories,Korg,,301450|301460
+child_seat,accessories,Barnstol,,3010
+lock,accessories,Lås,,3015
+electric,,Elsystem,,2022
+display,electric,Display,,202230
+other,,Övrigt,,`,
   actions: `action_id,name
 replace,Byt
 adjust,Justera
@@ -74,7 +74,7 @@ wheel,align,,,499,true
 wheel,align,mounting=loose,,449,true
 wheel,align,hub_motor=yes,,899,true
 wheel,replace,,,399,true
-wheel,build,,,1299,true
+wheel,build,,,1299,false
 wheel,build,hub_motor=yes,,1599,false
 hub,adjust,,,199,false
 hub,replace,,,399,true
@@ -87,14 +87,14 @@ brake_pads,replace,brake_type=disc,,249,true
 brake_pads,replace,brake_type=rim,,169,true
 brake_disc,replace,,,299,true
 brake_disc,align,,,169,false
-brake_cable,replace,position=front,,279,false
-brake_cable,replace,position=rear,,329,false
+brake_cable,replace,position=front,,279,true
+brake_cable,replace,position=rear,,329,true
 brake_lever,replace,,,299,true
 brake_lever,replace,brake_system=hydraulic,inkl. luftning,499,true
 chain,replace,,,449,true
 chain,replace,gears=external,,349,true
 chain,replace,gears=hub,,399,true
-chain,adjust,gears=hub,,199,true
+chain,adjust,gears=hub,,199,false
 chain,clean_lube,,,59,false
 cassette,replace,gears=external,,359,true
 jockey_wheels,replace,gears=external,,249,true
@@ -151,19 +151,16 @@ lock,open,,+ 100 kr per klinga,449,false
 other,repair,,gänginsats,400,false
 other,mount,,kr per min minst 20 min,25,true
 other,troubleshoot,,besiktning skadad cykel inkl. offert till försäkringsbolag,499,false`,
-  standardProducts: `part_id,action_id,product,quantity,price,auto
-tire,replace,Schwalbe Road Cruiser,1,,false
-tire,replace,Schwalbe Marathon,1,,false
-tire,replace,Schwalbe Marathon Plus,1,,false
-tire,replace,Routa W248 42-622,1,,false
-tire,replace,Routa W124 42-622,1,,false
-tire,replace,Routa W244 35-622,1,,false
-tire,replace,Routa W122 35-622,1,,false
-tire,replace,Routa W244 Ebike 35-622,1,,false
-tire,replace,Routa W248 E-Bike 42-622,1,,false
-tube,replace,Standardslang,1,100,true
-wheel,align,Eker,1,33,false
-tire,replace,Standardslang,1,100,false`,
+  standardProducts: `part_id,action_id,product,quantity,price,auto,conditions
+tube,replace,Standardslang,1,100,true,
+wheel,align,Eker,1,33,true,
+brake_pads,replace,B05s,1,149,true,
+brake_cable,replace,Bromsvajer,1,69,true,
+chain,replace,Kedja enpetare,1,169,true,gears=hub
+chain,replace,Krans,1,99,true,gears=hub
+tire,replace,Scwalbe Maraton Plus,1,699,false,bike_type=standard|hybrid
+tire,replace,Scwalbe Maraton,1,599,false,bike_type=standard|hybrid
+tire,replace,Scwalbe Road cruiser,1,399,false,bike_type=standard|hybrid`,
   packages: `package_id,name,conditions,price,covers
 basic_hub,Grundservice Fotbromsade cyklar,gears=hub,599,derailleur.adjust|brake.adjust|chain.clean_lube|hub.adjust|headset.adjust
 basic_external,Grundservice Utanpåliggande växlar,gears=external,699,derailleur.adjust|brake.adjust|chain.clean_lube|hub.adjust|headset.adjust
@@ -197,6 +194,8 @@ gears=external,utanpåliggande växlar
 electric=yes,elcykel
 bike_type=racer,racer
 bike_type=cargo,lådcykel
+bike_type=standard,stadscykel
+bike_type=hybrid,hybridcykel
 item=trolley,barnvagn
 item=part,lös del`,
   requirements: `part_id,action_id,requires,message

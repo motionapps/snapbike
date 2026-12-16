@@ -22,7 +22,8 @@ import {
   GEAR_SYSTEM_OPTIONS,
 } from '../lib/bikeAnalysis';
 import { BIKE_BRANDS } from '../lib/bikeBrands';
-import { bikeLabel } from '../lib/bikeLabels';
+import { bikeLabel, bikeSystemLabels } from '../lib/bikeLabels';
+import { setByHand, SpokenField } from '../lib/spokenBike';
 import { colors } from '../lib/theme';
 import { styles } from './BikeDetails.styles';
 import {
@@ -78,6 +79,8 @@ type Field =
       options: readonly string[];
       /** How the dropdown behaves; default list. */
       mode?: DropdownMode;
+      /** A recording can fill it in; a set value is then highlighted. */
+      spoken?: SpokenField;
       /** '' = not chosen yet. */
       get: (bike: Bike) => string;
       set: (bike: Bike, value: string) => Bike;
@@ -171,12 +174,13 @@ const FIELDS: Field[] = [
   },
 ];
 
-// Never filled in by the photo analysis; they help the AI find the right parts.
+// Picked by hand or heard in a recording, never by the photo analysis; they help the AI find the right parts.
 const MANUAL_FIELDS: Field[] = [
   {
     label: 'Antal växlar',
     kind: 'options',
     options: GEAR_COUNT_OPTIONS,
+    spoken: 'gear_count',
     get: (b) => String(b.gear_count ?? ''),
     set: (b, v) => ({ ...b, gear_count: Number(v) }),
   },
@@ -184,6 +188,7 @@ const MANUAL_FIELDS: Field[] = [
     label: 'Växelsystem',
     kind: 'options',
     options: GEAR_SYSTEM_OPTIONS,
+    spoken: 'gear_system',
     get: (b) => b.gear_system ?? '',
     set: (b, v) => ({ ...b, gear_system: v as Bike['gear_system'] }),
   },
@@ -192,6 +197,7 @@ const ELECTRIC_SYSTEM_FIELD: Field = {
   label: 'Elsystem',
   kind: 'options',
   options: ELECTRIC_SYSTEM_OPTIONS,
+  spoken: 'electric_system',
   get: (b) => b.electric_system ?? '',
   set: (b, v) => ({ ...b, electric_system: v as Bike['electric_system'] }),
 };
@@ -239,6 +245,10 @@ export function BikeDetails({ state, onRetry, onChange, onEdit, expandNonce }: P
   }
 
   const { bike } = state.bike;
+  const systems = bikeSystemLabels({
+    ...bike,
+    electric_system: bike.electric ? bike.electric_system : undefined,
+  });
   const update = onChange ? (next: Bike) => onChange({ ...state.bike, bike: next }) : undefined;
 
   const toggle = () => {
@@ -267,7 +277,12 @@ export function BikeDetails({ state, onRetry, onChange, onEdit, expandNonce }: P
     <View style={styles.root}>
       <Pressable onPress={toggle} style={styles.header} hitSlop={4}>
         <Ionicons name="sparkles" size={15} color={colors.accentLight} />
-        <Text style={styles.headerText}>Information om cykeln</Text>
+        <View style={styles.headerTexts}>
+          <Text style={styles.headerText}>Information om cykeln</Text>
+          {systems.length > 0 ? (
+            <Text style={styles.headerSystems}>{systems.join(' · ')}</Text>
+          ) : null}
+        </View>
         {onEdit ? (
           <Pressable onPress={onEdit} hitSlop={8} style={styles.editButton}>
             <Ionicons name="create-outline" size={18} color={colors.textSecondary} />
@@ -377,7 +392,7 @@ export function BikeFieldRows({ bike, onChange }: RowsProps) {
       >
         {renderFields(FIELDS)}
       </View>
-      <Text style={styles.manualHeading}>Fylls i manuellt</Text>
+      <Text style={styles.manualHeading}>Fylls i manuellt eller från inspelningen</Text>
       <View style={[styles.grid, { columnGap }]}>
         {renderFields(bike.electric ? [...MANUAL_FIELDS, ELECTRIC_SYSTEM_FIELD] : MANUAL_FIELDS)}
       </View>
@@ -387,7 +402,10 @@ export function BikeFieldRows({ bike, onChange }: RowsProps) {
         mode={dropdown?.field.mode}
         value={dropdown ? dropdown.field.get(bike) : ''}
         onPick={(value) => {
-          if (dropdown && onChange) onChange(dropdown.field.set(bike, value));
+          if (dropdown && onChange) {
+            const { field } = dropdown;
+            onChange(field.set(field.spoken ? setByHand(bike, field.spoken) : bike, value));
+          }
           setDropdown(null);
         }}
         onClose={() => setDropdown(null)}
@@ -455,6 +473,10 @@ function FieldRow({ field, bike, divider, stacked, readOnly, onChange, onOpen }:
       ? yesNo(field.get(bike))
       : label(field.get(bike)) || (readOnly ? '–' : 'Välj');
 
+  // Gears and electric system decide which parts are suggested, so a set value stands out.
+  const spokenField = field.kind === 'options' && field.get(bike) ? field.spoken : undefined;
+  const fromRecording = !!spokenField && bike.from_recording?.[spokenField] !== undefined;
+
   return (
     <Pressable
       ref={ref}
@@ -469,7 +491,11 @@ function FieldRow({ field, bike, divider, stacked, readOnly, onChange, onOpen }:
         <Text style={labelStyle}>{field.label}</Text>
         <View style={valueWrapStyle}>
           {field.kind === 'options' ? <Swatch value={field.get(bike)} /> : null}
-          <Text style={valueStyle}>{value}</Text>
+          {spokenField ? <Ionicons name="checkmark-circle" size={16} color={colors.ok} /> : null}
+          <View style={styles.valueTexts}>
+            <Text style={[valueStyle, styles.valueText, spokenField && styles.valueSet]}>{value}</Text>
+            {fromRecording ? <Text style={styles.fromRecording}>Från inspelningen</Text> : null}
+          </View>
         </View>
       </View>
       {readOnly ? null : (

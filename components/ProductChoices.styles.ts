@@ -49,6 +49,10 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  // Room for two products side by side.
+  cardWide: {
+    maxWidth: 900,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -73,36 +77,7 @@ export const styles = StyleSheet.create({
     flexShrink: 1,
   },
   listContent: {
-    gap: 8,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingRight: 12,
-    backgroundColor: colors.cardRaised,
-    borderRadius: radius.md,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  option: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingLeft: 14,
-    paddingVertical: 12,
-  },
-  name: {
-    color: colors.text,
-    fontFamily: fonts.semiBold,
-    fontSize: fontSize.body,
-  },
-  price: {
-    color: colors.textSecondary,
-    fontFamily: fonts.semiBold,
-    fontSize: fontSize.body,
+    gap: 10,
   },
   add: {
     flexDirection: 'row',

@@ -11,13 +11,20 @@ import {
   View,
 } from 'react-native';
 import { colors } from '../lib/theme';
+import { MarkedText } from './MarkedText';
 import { styles } from './JobNotesModal.styles';
 import { webPage, webScroll, webScrollContent } from '../lib/webEdge';
 
 export type CommentField = 'customerComment' | 'mechanicComment';
 
 /** One text shown in the modal; editable when it is a comment field. */
-export type NoteEntry = { title: string; text: string; field?: CommentField };
+export type NoteEntry = {
+  title: string;
+  text: string;
+  field?: CommentField;
+  /** Words to mark in a read-only text. */
+  marked?: string[];
+};
 
 type Props = {
   /** null hides the modal. One entry opens it directly; several are listed first. */
@@ -99,9 +106,7 @@ export function JobNotesModal({ entries, listTitle, onSave, onClose }: Props) {
           ) : (
             <ScrollView style={webScroll} contentContainerStyle={[styles.textContent, webScrollContent]}>
               {entry.text ? (
-                <Text style={styles.text} selectable>
-                  {entry.text}
-                </Text>
+                <MarkedText text={entry.text} words={entry.marked ?? []} style={styles.text} />
               ) : (
                 <Text style={[styles.text, styles.emptyText]}>Ingen kommentar.</Text>
               )}
