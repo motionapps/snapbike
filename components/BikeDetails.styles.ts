@@ -77,6 +77,12 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
+  // Top-aligned, so the labels line up when a value wraps.
+  rowStacked: {
+    alignItems: 'flex-start',
+    gap: 8,
+    paddingVertical: 16,
+  },
   rowDivider: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
@@ -84,10 +90,26 @@ export const styles = StyleSheet.create({
   rowPressed: {
     backgroundColor: colors.cardRaised,
   },
+  rowText: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  rowTextStacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 4,
+  },
   rowLabel: {
     width: 130,
     color: colors.textSecondary,
     fontSize: fontSize.emphasis, fontFamily: fonts.regular,
+  },
+  rowLabelStacked: {
+    width: 'auto',
+    fontSize: fontSize.small,
+    lineHeight: 16,
   },
   rowValue: {
     flex: 1,
@@ -95,11 +117,23 @@ export const styles = StyleSheet.create({
     fontSize: fontSize.emphasis,
     fontFamily: fonts.semiBold,
   },
+  rowValueStacked: {
+    fontSize: fontSize.body,
+    lineHeight: 20,
+  },
   rowValueWrap: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  rowValueWrapStacked: {
+    flex: 0,
+  },
+  suggestListStacked: {
+    marginTop: 16,
+    right: 'auto',
+    width: 240,
   },
   rowInput: {
     paddingVertical: 0,

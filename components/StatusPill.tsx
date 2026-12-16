@@ -9,13 +9,14 @@ import { styles } from './StatusPill.styles';
 type Props = {
   status: JobStatus;
   onChange: (status: JobStatus) => void;
+  detail?: boolean;
 };
 
 /**
  * Tappable status chip with a lifecycle progress track. Opens the native
  * action sheet on iOS and a themed modal sheet on Android.
  */
-export function StatusPill({ status, onChange }: Props) {
+export function StatusPill({ status, onChange, detail = false }: Props) {
   const stepIndex = JOB_STATUSES.indexOf(status);
   const choices = useMemo(
     () =>
@@ -32,23 +33,25 @@ export function StatusPill({ status, onChange }: Props) {
   });
 
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, detail && styles.detailRow]}>
       <Pressable
+        accessibilityRole="button"
         onPress={open}
         hitSlop={6}
-        style={({ pressed }) => [styles.pill, pressed && styles.pillPressed]}
+        style={({ pressed }) => [styles.pill, detail && styles.detailPill, pressed && styles.pillPressed]}
       >
         <View style={[styles.dot, { backgroundColor: statusColors[status] }]} />
-        <Text style={styles.pillText}>{STATUS_LABELS[status]}</Text>
+        <Text style={[styles.pillText, detail && styles.detailPillText]}>{STATUS_LABELS[status]}</Text>
         <Ionicons name="chevron-expand" size={13} color={colors.textFaint} />
       </Pressable>
 
-      <View style={styles.track}>
+      <View style={[styles.track, detail && styles.detailTrack]}>
         {JOB_STATUSES.map((s, index) => (
           <View
             key={s}
             style={[
               styles.segment,
+              detail && styles.detailSegment,
               index <= stepIndex && { backgroundColor: statusColors[status] },
             ]}
           />

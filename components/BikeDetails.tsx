@@ -202,7 +202,7 @@ export function BikeDetails({ state, onRetry, onChange, onEdit, expandNonce }: P
       <Pressable onPress={onRetry} style={styles.header}>
         <Ionicons name="warning-outline" size={16} color={colors.danger} />
         <Text style={styles.errorText} numberOfLines={2}>
-          Kunde inte analysera bilden – tryck för att försöka igen
+          Kunde inte analysera bilden. {state.message} Tryck för att försöka igen.
         </Text>
         <Ionicons name="refresh" size={16} color={colors.textSecondary} />
       </Pressable>
@@ -279,8 +279,12 @@ type RowsProps = {
   onChange?: (bike: Bike) => void;
 };
 
-/** Space between the columns when the rows lay out in more than one. */
+/** Space between the columns when the rows lay out in two. */
 const COLUMN_GAP = 24;
+/** Wide containers: all ten fields in two lines, label above value. */
+const STACKED_COLUMNS = 5;
+/** The stacked cells are narrower than their options. */
+const DROPDOWN_MIN_WIDTH = 240;
 
 type OptionsField = Extract<Field, { kind: 'options' }>;
 
@@ -301,10 +305,11 @@ export function BikeFieldRows({ bike, onChange }: RowsProps) {
   const [dropdown, setDropdown] = useState<Dropdown | null>(null);
   const [width, setWidth] = useState(0);
   const readOnly = !onChange;
-  // Wider containers lay the rows out in 2 or 3 columns.
-  const columns = width >= 960 ? 3 : width >= 620 ? 2 : 1;
+  const columns = width >= 800 ? STACKED_COLUMNS : width >= 620 ? 2 : 1;
+  const stacked = columns === STACKED_COLUMNS;
+  const columnGap = columns === 2 ? COLUMN_GAP : 0;
   const cellWidth =
-    columns > 1 ? Math.floor((width - COLUMN_GAP * (columns - 1)) / columns) : undefined;
+    columns > 1 ? Math.floor((width - columnGap * (columns - 1)) / columns) : undefined;
   const options = (dropdown?.field.options ?? []).map((option) => ({
     value: option,
     label: label(option),
@@ -314,7 +319,7 @@ export function BikeFieldRows({ bike, onChange }: RowsProps) {
   return (
     <>
       <View
-        style={[styles.grid, columns > 1 && { columnGap: COLUMN_GAP }]}
+        style={[styles.grid, { columnGap }]}
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       >
         {FIELDS.map((field, index) => (
@@ -331,6 +336,7 @@ export function BikeFieldRows({ bike, onChange }: RowsProps) {
               field={field}
               bike={bike}
               divider={index >= columns}
+              stacked={stacked}
               onChange={onChange}
               onOpen={setDropdown}
               readOnly={readOnly}
@@ -357,30 +363,41 @@ type FieldRowProps = {
   field: Field;
   bike: Bike;
   divider: boolean;
+  /** Label above the value instead of beside it. */
+  stacked: boolean;
   readOnly: boolean;
   onChange?: (bike: Bike) => void;
   onOpen: (dropdown: Dropdown) => void;
 };
 
-function FieldRow({ field, bike, divider, readOnly, onChange, onOpen }: FieldRowProps) {
+function FieldRow({ field, bike, divider, stacked, readOnly, onChange, onOpen }: FieldRowProps) {
   const ref = useRef<View>(null);
-  const rowStyle = [styles.row, divider && styles.rowDivider];
+  const rowStyle = [styles.row, stacked && styles.rowStacked, divider && styles.rowDivider];
+  const labelStyle = [styles.rowLabel, stacked && styles.rowLabelStacked];
+  const valueStyle = [styles.rowValue, stacked && styles.rowValueStacked];
+  const textStyle = [styles.rowText, stacked && styles.rowTextStacked];
+  const valueWrapStyle = [styles.rowValueWrap, stacked && styles.rowValueWrapStacked];
 
   if (field.kind === 'text') {
     return (
       <View style={rowStyle}>
-        <Text style={styles.rowLabel}>{field.label}</Text>
-        {readOnly ? (
-          <Text style={styles.rowValue}>{field.get(bike) || '–'}</Text>
-        ) : (
-          <SuggestInput
-            style={[styles.rowValue, styles.rowInput]}
-            value={field.get(bike)}
-            onChangeText={(text) => onChange?.(field.set(bike, text))}
-            options={suggestionOptions(field.suggestions)}
-            placeholder="Skriv märke"
-          />
-        )}
+        <View style={textStyle}>
+          <Text style={labelStyle}>{field.label}</Text>
+          <View style={valueWrapStyle}>
+            {readOnly ? (
+              <Text style={valueStyle}>{field.get(bike) || '–'}</Text>
+            ) : (
+              <SuggestInput
+                style={[valueStyle, styles.rowInput]}
+                listStyle={stacked && styles.suggestListStacked}
+                value={field.get(bike)}
+                onChangeText={(text) => onChange?.(field.set(bike, text))}
+                options={suggestionOptions(field.suggestions)}
+                placeholder="Skriv märke"
+              />
+            )}
+          </View>
+        </View>
       </View>
     );
   }
@@ -391,7 +408,9 @@ function FieldRow({ field, bike, divider, readOnly, onChange, onOpen }: FieldRow
       onChange(field.set(bike, !field.get(bike)));
       return;
     }
-    measureAnchor(ref, (anchor) => onOpen({ field, anchor }));
+    measureAnchor(ref, (anchor) =>
+      onOpen({ field, anchor: { ...anchor, width: Math.max(anchor.width, DROPDOWN_MIN_WIDTH) } })
+    );
   };
 
   const value = field.kind === 'boolean' ? yesNo(field.get(bike)) : label(field.get(bike));
@@ -406,15 +425,17 @@ function FieldRow({ field, bike, divider, readOnly, onChange, onOpen }: FieldRow
         pressed && styles.rowPressed,
       ]}
     >
-      <Text style={styles.rowLabel}>{field.label}</Text>
-      <View style={styles.rowValueWrap}>
-        {field.kind === 'options' ? <Swatch value={field.get(bike)} /> : null}
-        <Text style={styles.rowValue}>{value}</Text>
+      <View style={textStyle}>
+        <Text style={labelStyle}>{field.label}</Text>
+        <View style={valueWrapStyle}>
+          {field.kind === 'options' ? <Swatch value={field.get(bike)} /> : null}
+          <Text style={valueStyle}>{value}</Text>
+        </View>
       </View>
       {readOnly ? null : (
         <Ionicons
           name={field.kind === 'boolean' ? 'swap-horizontal' : 'chevron-down'}
-          size={18}
+          size={stacked ? 16 : 18}
           color={colors.textFaint}
         />
       )}

@@ -1,34 +1,55 @@
 import { StyleSheet } from 'react-native';
-import { colors, gutter, radius, fontSize, fonts } from '../lib/theme';
+import { colors, jobDetailColors, radius, fontSize, fonts } from '../lib/theme';
 
 export const styles = StyleSheet.create({
+  frame: {
+    width: '100%',
+    maxWidth: 1200,
+    alignSelf: 'center',
+    paddingHorizontal: '3%',
+  },
   buttonRow: {
     flexDirection: 'row',
-    gap: 8,
+    flexWrap: 'wrap',
+    gap: 12,
   },
-  noteButton: {
-    flex: 1,
+  detailButton: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 140,
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    justifyContent: 'center',
+    gap: 10,
+    minHeight: 48,
     borderRadius: radius.md,
     borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-    paddingVertical: 10,
-    paddingHorizontal: 6,
+    borderColor: jobDetailColors.border,
+    backgroundColor: jobDetailColors.surface,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
   },
-  noteButtonDisabled: {
-    opacity: 0.4,
+  noteButton: {
+    flexBasis: 180,
+    minHeight: 52,
   },
-  noteButtonText: {
+  detailButtonDisabled: {
+    backgroundColor: jobDetailColors.disabledSurface,
+  },
+  detailButtonText: {
+    flexShrink: 1,
+    textAlign: 'center',
     color: colors.text,
     fontFamily: fonts.semiBold,
-    fontSize: fontSize.small,
+    fontSize: fontSize.body,
+  },
+  detailButtonTextDisabled: {
+    color: jobDetailColors.disabledText,
   },
   sheet: {
     flex: 1,
-    backgroundColor: colors.bg,
+    backgroundColor: jobDetailColors.background,
   },
   bikeDetailsCard: {
     backgroundColor: colors.card,
@@ -39,47 +60,20 @@ export const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   content: {
-    paddingTop: 16,
-    paddingHorizontal: gutter,
+    paddingTop: 24,
     paddingBottom: 40,
     gap: 16,
   },
   actionButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+    borderColor: colors.accent,
     backgroundColor: colors.accent,
-    borderRadius: radius.md,
-    borderCurve: 'continuous',
-    paddingVertical: 14,
-    paddingHorizontal: 8,
   },
   actionButtonPressed: {
+    borderColor: colors.accentDark,
     backgroundColor: colors.accentDark,
-  },
-  selectButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderRadius: radius.md,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-    paddingVertical: 14,
-    paddingHorizontal: 8,
   },
   selectButtonPressed: {
     backgroundColor: colors.cardRaised,
-  },
-  selectButtonText: {
-    color: colors.text,
-    fontFamily: fonts.semiBold,
-    fontSize: fontSize.body,
   },
   deleteButton: {
     marginTop: 48,
@@ -101,12 +95,12 @@ export const styles = StyleSheet.create({
   actionButtonText: {
     color: colors.onAccent,
     fontFamily: fonts.bold,
-    fontSize: fontSize.body,
   },
   photo: {
     width: '100%',
     aspectRatio: 4 / 3,
-    borderRadius: radius.lg,
+    maxHeight: 540,
+    borderRadius: 16,
     borderCurve: 'continuous',
     backgroundColor: colors.cardRaised,
   },

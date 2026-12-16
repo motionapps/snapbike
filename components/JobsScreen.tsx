@@ -20,6 +20,7 @@ import {
   updateJobComments,
 } from '../lib/supabase';
 import { useScrollToTop } from '../lib/scrollToTop';
+import { readTabSession, writeTabSession } from '../lib/tabSession';
 import { colors } from '../lib/theme';
 import { Job, JobStatus } from '../lib/types';
 import { JobCard } from './JobCard';
@@ -43,6 +44,8 @@ type Props = {
   /** Opens that job's modal; the nonce lets the same job be opened again. */
   openRequest: { id: string; nonce: number } | null;
 };
+
+const OPEN_JOB_KEY = 'service_open_job';
 
 type Filter = 'active' | 'ready' | 'all';
 
@@ -119,7 +122,8 @@ export function JobsScreen({
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(() => readTabSession(OPEN_JOB_KEY));
+  useEffect(() => writeTabSession(OPEN_JOB_KEY, openId), [openId]);
   const [filter, setFilter] = useState<Filter>('active');
   const [sort, setSort] = useState<SortKey>('createdDesc');
   const [sortAnchor, setSortAnchor] = useState<DropdownAnchor | null>(null);
@@ -164,6 +168,11 @@ export function JobsScreen({
   useEffect(() => {
     if (active) void load();
   }, [active, load]);
+
+  // A job reopened after a reload needs the list, whichever tab is shown.
+  useEffect(() => {
+    if (openId && !active) void load();
+  }, []);
 
   // Opened from the bar on any tab: the list may not be loaded (or may lack the job) yet.
   useEffect(() => {

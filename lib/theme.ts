@@ -26,6 +26,14 @@ export const colors = {
   recording: '#E5484D',
 };
 
+export const jobDetailColors = {
+  background: '#121722',
+  surface: '#1A2130',
+  border: '#2D3543',
+  disabledSurface: '#161D29',
+  disabledText: '#8994A6',
+};
+
 export const statusColors = {
   booked: '#6B7177',
   checked_in: '#4FB8C4',

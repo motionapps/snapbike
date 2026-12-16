@@ -4,6 +4,7 @@ import { colors } from '../lib/theme';
 import { Job, customerWarning } from '../lib/types';
 import { bikeLabel } from '../lib/bikeLabels';
 import { bikeColorHex, textColorOnBike } from './CurrentBikeBar';
+import { styles as detailStyles } from './JobDetailModal.styles';
 import { styles } from './JobHeader.styles';
 
 type Props = {
@@ -13,7 +14,7 @@ type Props = {
   onPress: () => void;
 };
 
-/** Top of the job modal: large tag number and customer name, like the job card. */
+/** Top of the job modal, tinted in the bike's colour. */
 export function JobHeader({ job, onClose, onPress }: Props) {
   const customer = job.customer;
   const name = customer ? `${customer.firstName} ${customer.lastName}`.trim() : '';
@@ -22,49 +23,60 @@ export function JobHeader({ job, onClose, onPress }: Props) {
     ? [bikeLabel(bike.bike_type), bike.brand, bikeLabel(bike.color)].filter(Boolean).join(' · ')
     : '';
   const warning = customerWarning(customer);
-  // Tinted in the bike's colour, like the bar above the tabs.
-  const background = bike ? bikeColorHex(bike.color) : colors.bg;
-  const textColor = bike ? textColorOnBike(bike.color) : colors.text;
+  const bikeColor = bike ? bikeColorHex(bike.color) : undefined;
+  const textColor = bike ? textColorOnBike(bike.color) : colors.onAccent;
+  const lightTint = textColor !== colors.onAccent;
 
   return (
-    <View style={[styles.header, { backgroundColor: background }]}>
-      <Pressable
-        onPress={onPress}
-        style={({ pressed }) => [styles.edit, pressed && styles.editPressed]}
-      >
-        {job.bikeNumber ? (
-          <View style={styles.tag}>
-            <Text style={styles.tagText}>#{job.bikeNumber}</Text>
+    <View style={{ backgroundColor: bikeColor ?? colors.bg }}>
+      {bikeColor && !lightTint ? <View pointerEvents="none" style={styles.headerShade} /> : null}
+      <View style={[detailStyles.frame, styles.header]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint="Redigera kunduppgifter"
+          onPress={onPress}
+          style={({ pressed }) => [styles.edit, pressed && styles.editPressed]}
+        >
+          {job.bikeNumber ? (
+            <View style={styles.tag}>
+              <Text style={styles.tagText}>#{job.bikeNumber}</Text>
+            </View>
+          ) : null}
+          <View style={styles.info}>
+            <Text style={[styles.name, { color: textColor }]} numberOfLines={2}>
+              {name || 'Okänd kund'}
+            </Text>
+            {customer?.phone || bikeText || warning ? (
+              <View style={styles.meta}>
+                {customer?.phone ? (
+                  <Text style={[styles.detail, { color: textColor }]}>{customer.phone}</Text>
+                ) : null}
+                {bikeText ? (
+                  <View style={styles.bikeRow}>
+                    <View style={[styles.colorDot, { backgroundColor: bikeColor, borderColor: textColor }]} />
+                    <Text style={[styles.detail, { color: textColor }]}>{bikeText}</Text>
+                  </View>
+                ) : null}
+                {warning ? (
+                  <View style={[styles.warningPill, lightTint && styles.lightBackground]}>
+                    <Ionicons name="warning-outline" size={15} color={textColor} />
+                    <Text style={[styles.warning, { color: textColor }]}>{warning}</Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
           </View>
-        ) : null}
-        <View style={styles.info}>
-          <Text style={[styles.name, { color: textColor }]} numberOfLines={1}>
-            {name || 'Okänd kund'}
-          </Text>
-          {customer?.phone ? (
-            <Text style={[styles.detail, { color: textColor }]}>{customer.phone}</Text>
-          ) : null}
-          {bikeText ? (
-            <View style={styles.bikeRow}>
-              {bike ? <View style={[styles.colorDot, { backgroundColor: bikeColorHex(bike.color) }]} /> : null}
-              <Text style={[styles.detail, { color: textColor }]} numberOfLines={1}>
-                {bikeText}
-              </Text>
-            </View>
-          ) : null}
-          {warning ? (
-            <View style={styles.warningPill}>
-              <Ionicons name="warning" size={13} color={colors.danger} />
-              <Text style={styles.warning} numberOfLines={1}>
-                {warning}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-      </Pressable>
-      <Pressable onPress={onClose} hitSlop={8} style={styles.close}>
-        <Ionicons name="close" size={20} color={colors.textSecondary} />
-      </Pressable>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Stäng jobbdetaljer"
+          onPress={onClose}
+          hitSlop={4}
+          style={[styles.close, lightTint && styles.lightBackground]}
+        >
+          <Ionicons name="close" size={18} color={textColor} />
+        </Pressable>
+      </View>
     </View>
   );
 }

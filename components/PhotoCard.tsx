@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { colors } from '../lib/theme';
+import { WEB_WIDE_MIN_WIDTH } from '../lib/webEdge';
 import { styles } from './PhotoCard.styles';
 
 type Props = {
@@ -14,11 +15,15 @@ type Props = {
 };
 
 export function PhotoCard({ uri, onTakePhoto, onAddManually, addedManually }: Props) {
-  const { height } = useWindowDimensions();
-  const cardHeight = Math.round(height * 0.25);
+  const { width, height } = useWindowDimensions();
+  // Computer screens: half the row in 16:9, so the whole bike fits. The empty card stays low.
+  const size =
+    uri && width >= WEB_WIDE_MIN_WIDTH
+      ? { width: '50%' as const, aspectRatio: 16 / 9 }
+      : { height: Math.round(height * 0.25) };
 
   return (
-    <Pressable onPress={onTakePhoto} style={[styles.card, { height: cardHeight }]}>
+    <Pressable onPress={onTakePhoto} style={[styles.card, size]}>
       {uri ? (
         <>
           <Image

@@ -1,12 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BikeData } from './bikeAnalysis';
 import type { InspectionState } from './inspection';
+import { readTabSession, writeTabSession } from './tabSession';
 import { ItemKind, JobComments, JobStatus, Task, OrderInfo } from './types';
 
 /**
  * Local auto-save of the current order (AsyncStorage: device storage on
  * native, localStorage on web). Written on every change so nothing is lost
  * in a crash, even before the debounced Supabase save has gone out.
+ * Each browser tab also keeps its own copy, so a reload never brings back a
+ * bike from another tab; a new tab starts from the shared one.
  */
 
 const KEY = 'service_draft_v2';
@@ -41,16 +44,16 @@ export type Draft = {
 };
 
 export function saveDraft(draft: Omit<Draft, 'savedAt'>): void {
-  AsyncStorage.setItem(KEY, JSON.stringify({ ...draft, savedAt: Date.now() })).catch(
-    () => {
-      // Full disk / private mode: better silent than a crash.
-    }
-  );
+  const raw = JSON.stringify({ ...draft, savedAt: Date.now() });
+  writeTabSession(KEY, raw);
+  AsyncStorage.setItem(KEY, raw).catch(() => {
+    // Full disk / private mode: better silent than a crash.
+  });
 }
 
 export async function loadDraft(): Promise<Draft | null> {
   try {
-    const raw = await AsyncStorage.getItem(KEY);
+    const raw = readTabSession(KEY) ?? (await AsyncStorage.getItem(KEY));
     if (!raw) return null;
     const draft = JSON.parse(raw) as Draft;
     // An empty draft is not worth restoring.
@@ -72,5 +75,6 @@ export async function loadDraft(): Promise<Draft | null> {
 }
 
 export function clearDraft(): void {
+  writeTabSession(KEY, null);
   AsyncStorage.removeItem(KEY).catch(() => {});
 }

@@ -1,11 +1,14 @@
 import { StyleSheet } from 'react-native';
-import { colors, radius, fontSize, fonts } from '../lib/theme';
+import { colors, jobDetailColors, radius, fontSize, fonts } from '../lib/theme';
 
 export const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+  },
+  detailRow: {
+    gap: 22,
   },
   pill: {
     flexDirection: 'row',
@@ -18,6 +21,15 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
+  detailPill: {
+    minWidth: 128,
+    minHeight: 40,
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 14,
+    backgroundColor: jobDetailColors.surface,
+    borderColor: jobDetailColors.border,
+  },
   pillPressed: {
     opacity: 0.7,
   },
@@ -25,6 +37,9 @@ export const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fonts.semiBold,
     fontSize: fontSize.small,
+  },
+  detailPillText: {
+    fontSize: fontSize.body,
   },
   dot: {
     width: 8,
@@ -36,11 +51,18 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 4,
   },
+  detailTrack: {
+    gap: 6,
+  },
   segment: {
     flex: 1,
     height: 4,
     borderRadius: 2,
     backgroundColor: colors.cardRaised,
+  },
+  detailSegment: {
+    height: 5,
+    backgroundColor: jobDetailColors.border,
   },
   backdrop: {
     flex: 1,

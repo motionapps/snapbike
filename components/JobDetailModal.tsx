@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { useRef, useState } from 'react';
+import { type ComponentProps, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { jobImageUrl } from '../lib/supabase';
-import { colors } from '../lib/theme';
+import { colors, jobDetailColors } from '../lib/theme';
 import { Job, JobStatus, jobTotal, productTotal } from '../lib/types';
 
 const kr = (n: number) => `${n.toLocaleString('sv-SE')} kr`;
@@ -23,7 +23,6 @@ import { ProductLine } from './ProductDetail';
 import { StatusPill } from './StatusPill';
 import { ZoomableImageModal } from './ZoomableImageModal';
 import { styles } from './JobDetailModal.styles';
-import { webPage, webScroll, webScrollContent } from '../lib/webEdge';
 
 type Props = {
   job: Job | null;
@@ -42,7 +41,8 @@ type Props = {
 };
 
 /** The next step for each status: a label and what it does. */
-type NextAction = { label: string; icon: string; run: () => void };
+type IconName = ComponentProps<typeof Ionicons>['name'];
+type NextAction = { label: string; icon: IconName; run: () => void };
 
 export function JobDetailModal({
   job,
@@ -135,7 +135,7 @@ export function JobDetailModal({
       case 'checked_in':
         return {
           label: 'Mottagning',
-          icon: 'enter',
+          icon: 'enter-outline',
           run: () => {
             closeThen(() => onStartCheckIn(job));
           },
@@ -143,7 +143,7 @@ export function JobDetailModal({
       case 'received':
         return {
           label: 'Besiktning',
-          icon: 'clipboard',
+          icon: 'clipboard-outline',
           run: () => {
             closeThen(() => onStartInspection(job));
           },
@@ -156,7 +156,7 @@ export function JobDetailModal({
       case 'in_progress':
         return {
           label: 'Jobblista',
-          icon: 'list',
+          icon: 'list-outline',
           run: () => {
             closeThen(() => onOpenJobList(job));
           },
@@ -164,7 +164,7 @@ export function JobDetailModal({
       case 'ready':
         return {
           label: 'Lämna ut',
-          icon: 'exit',
+          icon: 'exit-outline',
           run: () => onChangeStatus(job.id, 'delivered'),
         };
       default:
@@ -183,7 +183,7 @@ export function JobDetailModal({
       <PartOrdersProvider jobId={job?.id ?? null} onJobStatus={onStatusSynced}>
       {job ? (
         <KeyboardAvoidingView
-          style={[styles.sheet, webPage]}
+          style={styles.sheet}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <JobHeader
@@ -192,37 +192,41 @@ export function JobDetailModal({
             onPress={() => closeThen(() => onEditCustomer(job))}
           />
 
-          <ScrollView style={webScroll}
-            contentContainerStyle={[styles.content, webScrollContent]}
+          <ScrollView
+            contentContainerStyle={[styles.frame, styles.content]}
             keyboardShouldPersistTaps="handled"
           >
             <StatusPill
+              detail
               status={job.status}
               onChange={(status) => onChangeStatus(job.id, status)}
             />
 
             <View style={styles.buttonRow}>
-              <NoteButton
+              <DetailButton
+                variant="note"
                 label="Verkstadskommentar"
-                icon="construct"
-                filled={job.mechanicComment.trim() !== ''}
+                icon="construct-outline"
+                filledIcon={job.mechanicComment.trim() ? 'construct' : undefined}
                 onPress={() =>
                   setNotes([
                     { title: 'Verkstadskommentar', text: job.mechanicComment, field: 'mechanicComment' },
                   ])
                 }
               />
-              <NoteButton
+              <DetailButton
+                variant="note"
                 label="Transkribering"
-                icon="document-text"
-                filled={transcripts.length > 0}
+                icon="document-text-outline"
+                filledIcon={transcripts.length > 0 ? 'document-text' : undefined}
                 disabled={transcripts.length === 0}
                 onPress={() => setNotes(transcripts)}
               />
-              <NoteButton
+              <DetailButton
+                variant="note"
                 label="Kundkommentar"
-                icon="chatbubble"
-                filled={job.customerComment.trim() !== ''}
+                icon="chatbubble-outline"
+                filledIcon={job.customerComment.trim() ? 'chatbubble' : undefined}
                 onPress={() =>
                   setNotes([
                     // Written by the customer when booking: read-only.
@@ -234,43 +238,30 @@ export function JobDetailModal({
 
             <View style={styles.buttonRow}>
               {nextAction ? (
-                <Pressable
+                <DetailButton
+                  variant="primary"
+                  label={nextAction.label}
+                  icon={nextAction.icon}
                   onPress={nextAction.run}
-                  style={({ pressed }) => [
-                    styles.actionButton,
-                    pressed && styles.actionButtonPressed,
-                  ]}
-                >
-                  <Ionicons
-                    name={nextAction.icon as never}
-                    size={18}
-                    color={colors.onAccent}
-                  />
-                  <Text style={styles.actionButtonText} numberOfLines={1}>
-                    {nextAction.label}
-                  </Text>
-                </Pressable>
+                />
               ) : null}
 
-              <Pressable
+              <DetailButton
+                label="Välj den här cykeln"
+                icon="bicycle-outline"
                 onPress={() => {
                   close();
                   onSelectBike(job);
                 }}
-                style={({ pressed }) => [
-                  styles.selectButton,
-                  pressed && styles.selectButtonPressed,
-                ]}
-              >
-                <Ionicons name="bicycle" size={18} color={colors.text} />
-                <Text style={styles.selectButtonText} numberOfLines={1}>
-                  Välj den här cykeln
-                </Text>
-              </Pressable>
+              />
             </View>
 
             {job.imagePath ? (
-              <Pressable onPress={() => setZoomUri(jobImageUrl(job.imagePath))}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Förstora cykelbilden"
+                onPress={() => setZoomUri(jobImageUrl(job.imagePath))}
+              >
                 <Image
                   source={jobImageUrl(job.imagePath)}
                   style={styles.photo}
@@ -397,39 +388,49 @@ export function JobDetailModal({
           </Modal>
         </KeyboardAvoidingView>
       ) : (
-        <View style={[styles.sheet, webPage]} />
+        <View style={styles.sheet} />
       )}
       </PartOrdersProvider>
     </Modal>
   );
 }
 
-type NoteButtonProps = {
+type DetailButtonProps = {
   label: string;
-  icon: string;
+  icon: IconName;
+  variant?: 'note' | 'primary';
   /** Has content: shows the filled icon. */
-  filled: boolean;
+  filledIcon?: IconName;
   disabled?: boolean;
   onPress: () => void;
 };
 
-function NoteButton({ label, icon, filled, disabled, onPress }: NoteButtonProps) {
+function DetailButton({ label, icon, variant, filledIcon, disabled, onPress }: DetailButtonProps) {
+  const primary = variant === 'primary';
+  const iconColor = disabled ? jobDetailColors.disabledText
+    : primary ? colors.onAccent
+    : filledIcon ? colors.accentLight : colors.textSoft;
+
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [
-        styles.noteButton,
-        pressed && styles.selectButtonPressed,
-        disabled && styles.noteButtonDisabled,
+        styles.detailButton,
+        variant === 'note' && styles.noteButton,
+        primary && styles.actionButton,
+        pressed && (primary ? styles.actionButtonPressed : styles.selectButtonPressed),
+        disabled && styles.detailButtonDisabled,
       ]}
     >
-      <Ionicons
-        name={(filled ? icon : `${icon}-outline`) as never}
-        size={18}
-        color={filled ? colors.accentLight : colors.textSecondary}
-      />
-      <Text style={styles.noteButtonText} numberOfLines={1} adjustsFontSizeToFit>
+      <Ionicons name={filledIcon ?? icon} size={18} color={iconColor} />
+      <Text style={[
+        styles.detailButtonText,
+        primary && styles.actionButtonText,
+        disabled && styles.detailButtonTextDisabled,
+      ]}>
         {label}
       </Text>
     </Pressable>

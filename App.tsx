@@ -44,6 +44,7 @@ import { OrderContext } from './lib/orderContext';
 import { pricesFor } from './lib/prices';
 import { ScrollToTopContext, ScrollToTopRequest } from './lib/scrollToTop';
 import { fetchJobStatus, isStaff } from './lib/supabase';
+import { readTabSession, writeTabSession } from './lib/tabSession';
 import { colors } from './lib/theme';
 import {
   EMPTY_COMMENTS,
@@ -71,13 +72,23 @@ const TABS: { key: Tab; label: string; icon: string; iconActive: string }[] = [
   { key: 'messages', label: 'Meddelande', icon: 'chatbubbles-outline', iconActive: 'chatbubbles' },
 ];
 
+const PAGE_KEY = 'service_page';
+
+/** The page this browser tab showed before a reload. */
+function initialPage(): Tab | 'settings' {
+  const saved = readTabSession(PAGE_KEY);
+  if (saved === 'settings') return saved;
+  return TABS.find((item) => item.key === saved)?.key ?? 'note';
+}
+
 function Root() {
   const insets = useSafeAreaInsets();
   // In a wide browser the tabs sit on top as a text nav, like BikeOffice's
   // header; a narrow one gets the phone's tab bar at the bottom.
   const topNav = useWindowDimensions().width >= WEB_WIDE_MIN_WIDTH && IS_WEB;
   // 'settings' is browser-only and opened from the cog, not a tab.
-  const [tab, setTab] = useState<Tab | 'settings'>('note');
+  const [tab, setTab] = useState<Tab | 'settings'>(initialPage);
+  useEffect(() => writeTabSession(PAGE_KEY, tab), [tab]);
   const [scrollToTop, setScrollToTop] = useState<ScrollToTopRequest>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [inspectionTasks, setInspectionTasks] = useState<Task[]>([]);
