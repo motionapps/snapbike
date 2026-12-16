@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { colors, jobDetailColors, radius, fontSize, fonts } from '../lib/theme';
+import { colors, jobDetailColors, fontSize, fonts } from '../lib/theme';
 
 export const styles = StyleSheet.create({
   row: {
@@ -63,46 +63,5 @@ export const styles = StyleSheet.create({
   detailSegment: {
     height: 5,
     backgroundColor: jobDetailColors.border,
-  },
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-    justifyContent: 'flex-end',
-    padding: 16,
-  },
-  sheet: {
-    backgroundColor: colors.card,
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 10,
-    gap: 2,
-  },
-  sheetTitle: {
-    color: colors.textFaint,
-    fontSize: fontSize.small,
-    fontFamily: fonts.bold,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    padding: 10,
-  },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderRadius: radius.sm,
-    borderCurve: 'continuous',
-    paddingHorizontal: 12,
-    paddingVertical: 13,
-  },
-  optionPressed: {
-    backgroundColor: colors.cardRaised,
-  },
-  optionText: {
-    fontSize: fontSize.body,
-    flex: 1,
-    color: colors.text,
-    fontFamily: fonts.semiBold,
   },
 });

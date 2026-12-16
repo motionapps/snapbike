@@ -17,6 +17,8 @@ All code, function names and variables should always be in english.
 
 Reuse code if possible, if an element contains roughly the same thing. Then consider creating a const of it and call in a loop or use the const as a param. If a view structure is reused in multiple views, create a component.
 
+One component per purpose: there is no reason to have several components that do the same thing. Before creating one, look for an existing one and extend it (e.g. with a prop or mode); when two overlap, merge them and delete the extra.
+
 ## 1. Think Before Coding
 Don't assume. Don't hide confusion. Surface tradeoffs.
 

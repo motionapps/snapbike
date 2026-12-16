@@ -1,10 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { colors, statusColors } from '../lib/theme';
 import { JOB_STATUSES, JobStatus, STATUS_LABELS } from '../lib/types';
-import { useChoiceSheet } from './ChoiceSheet';
+import { DropdownAnchor, OptionDropdown, measureAnchor } from './OptionDropdown';
+import { GRID_WIDTH } from './OptionGrid';
 import { styles } from './StatusPill.styles';
+
+/** Every status in lifecycle order, for pick lists. */
+export const STATUS_OPTIONS = JOB_STATUSES.map((status) => ({
+  value: status,
+  label: STATUS_LABELS[status],
+  leading: <View style={[styles.dot, { backgroundColor: statusColors[status] }]} />,
+}));
 
 type Props = {
   status: JobStatus;
@@ -13,28 +21,26 @@ type Props = {
 };
 
 /**
- * Tappable status chip with a lifecycle progress track. Opens the native
- * action sheet on iOS and a themed modal sheet on Android.
+ * Tappable status chip with a lifecycle progress track. Opens the statuses as buttons.
  */
 export function StatusPill({ status, onChange, detail = false }: Props) {
   const stepIndex = JOB_STATUSES.indexOf(status);
-  const choices = useMemo(
-    () =>
-      JOB_STATUSES.map((s) => ({
-        key: s,
-        label: STATUS_LABELS[s],
-        dotColor: statusColors[s],
-        selected: s === status,
-      })),
-    [status]
-  );
-  const { open, sheet } = useChoiceSheet('Ändra status', choices, (next) => {
-    if (next !== status) onChange(next);
-  });
+  const { width: windowWidth } = useWindowDimensions();
+  const pillRef = useRef<View>(null);
+  const [anchor, setAnchor] = useState<DropdownAnchor | null>(null);
+  const open = () =>
+    measureAnchor(pillRef, ({ x, y }) =>
+      setAnchor({
+        x: Math.max(8, Math.min(x, windowWidth - GRID_WIDTH - 8)),
+        y: y + 4,
+        width: GRID_WIDTH,
+      })
+    );
 
   return (
     <View style={[styles.row, detail && styles.detailRow]}>
       <Pressable
+        ref={pillRef}
         accessibilityRole="button"
         onPress={open}
         hitSlop={6}
@@ -58,7 +64,17 @@ export function StatusPill({ status, onChange, detail = false }: Props) {
         ))}
       </View>
 
-      {sheet}
+      <OptionDropdown
+        anchor={anchor}
+        options={STATUS_OPTIONS}
+        value={status}
+        mode="grid"
+        onPick={(next) => {
+          setAnchor(null);
+          if (next !== status) onChange(next as JobStatus);
+        }}
+        onClose={() => setAnchor(null)}
+      />
     </View>
   );
 }

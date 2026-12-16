@@ -22,13 +22,15 @@ import {
 import { JobRef } from '../lib/router';
 import { useScrollToTop } from '../lib/scrollToTop';
 import { readTabSession, writeTabSession } from '../lib/tabSession';
-import { colors, statusColors } from '../lib/theme';
-import { JOB_STATUSES, Job, JobStatus, STATUS_LABELS } from '../lib/types';
+import { colors } from '../lib/theme';
+import { Job, JobStatus } from '../lib/types';
 import { JobCard } from './JobCard';
 import { useOrderContext } from '../lib/orderContext';
 import { CommentField } from './JobNotesModal';
 import { JobDetailModal } from './JobDetailModal';
 import { DropdownAnchor, measureAnchor, OptionDropdown } from './OptionDropdown';
+import { GRID_WIDTH } from './OptionGrid';
+import { STATUS_OPTIONS } from './StatusPill';
 import { styles } from './JobsScreen.styles';
 import { webScroll, webScrollContent } from '../lib/webEdge';
 
@@ -67,13 +69,7 @@ const SORTS: { value: SortKey; label: string }[] = [
   { value: 'customerResponded', label: 'Senast kundsvar' },
 ];
 
-const DROPDOWN_WIDTH = 240;
-
-const STATUS_OPTIONS = JOB_STATUSES.map((status) => ({
-  value: status,
-  label: STATUS_LABELS[status],
-  leading: <View style={[styles.statusDot, { backgroundColor: statusColors[status] }]} />,
-}));
+const SORT_DROPDOWN_WIDTH = 240;
 
 /** Newest first by the chosen date; jobs without that date last, newest created first. */
 function sortJobs(jobs: Job[], sort: SortKey): Job[] {
@@ -291,12 +287,16 @@ export function JobsScreen({
     [changeStatus, columns]
   );
 
-  const openDropdown = (ref: RefObject<View | null>, setAnchor: (anchor: DropdownAnchor) => void) =>
+  const openDropdown = (
+    ref: RefObject<View | null>,
+    width: number,
+    setAnchor: (anchor: DropdownAnchor) => void
+  ) =>
     measureAnchor(ref, (anchor) =>
       setAnchor({
-        x: Math.max(8, anchor.x + anchor.width - DROPDOWN_WIDTH),
+        x: Math.max(8, anchor.x + anchor.width - width),
         y: anchor.y + 4,
-        width: DROPDOWN_WIDTH,
+        width,
       })
     );
 
@@ -351,7 +351,7 @@ export function JobsScreen({
         <View style={styles.dropdownButtons}>
           <Pressable
             ref={statusButtonRef}
-            onPress={() => openDropdown(statusButtonRef, setStatusAnchor)}
+            onPress={() => openDropdown(statusButtonRef, GRID_WIDTH, setStatusAnchor)}
             style={[styles.dropdownButton, statuses.length > 0 && styles.filterChipActive]}
             hitSlop={4}
           >
@@ -366,7 +366,7 @@ export function JobsScreen({
           </Pressable>
           <Pressable
             ref={sortButtonRef}
-            onPress={() => openDropdown(sortButtonRef, setSortAnchor)}
+            onPress={() => openDropdown(sortButtonRef, SORT_DROPDOWN_WIDTH, setSortAnchor)}
             style={[styles.dropdownButton, styles.sortButton]}
             hitSlop={4}
           >
@@ -456,6 +456,7 @@ export function JobsScreen({
       <OptionDropdown
         anchor={statusAnchor}
         options={STATUS_OPTIONS}
+        mode="grid"
         value={statuses}
         onPick={(value) => {
           const status = value as JobStatus;

@@ -18,6 +18,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { colors } from '../lib/theme';
+import { GRID_COLUMNS, OptionGrid, gridHeight } from './OptionGrid';
 import { styles } from './OptionDropdown.styles';
 
 /** Where the list drops down: right under the pressed row, in window coordinates. */
@@ -35,9 +36,10 @@ export type DropdownOption = {
 /**
  * list:   just the options (few of them, e.g. Växel bak).
  * filter: the options with a search field on top that narrows them (e.g. Färg, Typ).
+ * grid:   the options as buttons in two columns (e.g. Status).
  * Free text with suggestions (e.g. Märke) is SuggestInput below.
  */
-export type DropdownMode = 'list' | 'filter';
+export type DropdownMode = 'list' | 'filter' | 'grid';
 
 /** Measures the pressed row and gives the anchor just under it. */
 export function measureAnchor(ref: RefObject<View | null>, onMeasured: (anchor: DropdownAnchor) => void) {
@@ -63,6 +65,8 @@ function matchOptions(options: DropdownOption[], query: string): DropdownOption[
 
 type Keys = {
   count: number;
+  /** Set for a grid: up/down then moves a row, left/right a column. */
+  columns?: number;
   /** -1 (nothing highlighted) is a stop too: the typed text in SuggestInput. */
   allowNone: boolean;
   setHighlight: (update: (current: number) => number) => void;
@@ -82,8 +86,17 @@ function useDropdownKeys(active: boolean, keys: Keys) {
   useEffect(() => {
     if (!active || Platform.OS !== 'web') return;
     const onKeyDown = (event: KeyboardEvent) => {
-      const { count, allowNone, setHighlight, onEnter, onEscape } = latest.current;
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      const { count, columns, allowNone, setHighlight, onEnter, onEscape } = latest.current;
+      const gridStep =
+        columns && { ArrowDown: columns, ArrowUp: -columns, ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      if (gridStep) {
+        event.preventDefault();
+        setHighlight((current) => {
+          if (current < 0) return 0;
+          const next = current + gridStep;
+          return next >= 0 && next < count ? next : current;
+        });
+      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
         const step = event.key === 'ArrowDown' ? 1 : -1;
         setHighlight((current) =>
@@ -206,7 +219,8 @@ export function OptionDropdown({ anchor, options, value, mode = 'list', onPick, 
   useEffect(() => {
     if (!anchor) return;
     setQuery('');
-    setHighlight(options.findIndex((option) => isSelected(option, value)));
+    // Not in a grid, where its outline could be mistaken for a selection.
+    setHighlight(mode === 'grid' ? -1 : options.findIndex((option) => isSelected(option, value)));
     opacity.setValue(0);
     Animated.timing(opacity, {
       toValue: 1,
@@ -224,6 +238,7 @@ export function OptionDropdown({ anchor, options, value, mode = 'list', onPick, 
 
   useDropdownKeys(!!anchor, {
     count: shown.length,
+    columns: mode === 'grid' ? GRID_COLUMNS : undefined,
     allowNone: false,
     setHighlight,
     onEnter: submit,
@@ -233,7 +248,12 @@ export function OptionDropdown({ anchor, options, value, mode = 'list', onPick, 
   if (!anchor) return null;
 
   // As tall as the space below the row allows, so a list that fits needs no scrolling.
-  const below = windowHeight - anchor.y - 24;
+  // A grid moves up instead when it doesn't fit, so all its buttons show at once.
+  const top =
+    mode === 'grid'
+      ? Math.max(8, Math.min(anchor.y, windowHeight - 24 - gridHeight(shown.length)))
+      : anchor.y;
+  const below = windowHeight - top - 24;
   const maxHeight = Math.max(below, DROPDOWN_MIN);
 
   return (
@@ -242,7 +262,7 @@ export function OptionDropdown({ anchor, options, value, mode = 'list', onPick, 
       <Animated.View
         style={[
           styles.dropdown,
-          { top: anchor.y, left: anchor.x, width: anchor.width, maxHeight, opacity },
+          { top, left: anchor.x, width: anchor.width, maxHeight, opacity },
         ]}
       >
         {mode === 'filter' ? (
@@ -268,7 +288,18 @@ export function OptionDropdown({ anchor, options, value, mode = 'list', onPick, 
             />
           </View>
         ) : null}
-        <DropdownRows options={shown} value={value} highlight={highlight} onPick={onPick} />
+        {mode === 'grid' ? (
+          <ScrollView>
+            <OptionGrid
+              options={shown}
+              isSelected={(option) => isSelected(option, value)}
+              highlight={highlight}
+              onPick={onPick}
+            />
+          </ScrollView>
+        ) : (
+          <DropdownRows options={shown} value={value} highlight={highlight} onPick={onPick} />
+        )}
       </Animated.View>
     </Modal>
   );

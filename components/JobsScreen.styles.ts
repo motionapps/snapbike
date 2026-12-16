@@ -79,11 +79,6 @@ export const styles = StyleSheet.create({
   sortText: {
     flexShrink: 1,
   },
-  statusDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
   dropdownButton: {
     flexDirection: 'row',
     alignItems: 'center',
