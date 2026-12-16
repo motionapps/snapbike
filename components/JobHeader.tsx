@@ -23,8 +23,8 @@ export function JobHeader({ job, onClose, onPress }: Props) {
     ? [bikeLabel(bike.bike_type), bike.brand, bikeLabel(bike.color)].filter(Boolean).join(' · ')
     : '';
   const warning = customerWarning(customer);
-  const bikeColor = bike ? bikeColorHex(bike.color) : undefined;
-  const textColor = bike ? textColorOnBike(bike.color) : colors.onAccent;
+  const bikeColor = bike ? bikeColorHex(bike) : undefined;
+  const textColor = bike ? textColorOnBike(bike) : colors.onAccent;
   const lightTint = textColor !== colors.onAccent;
 
   return (

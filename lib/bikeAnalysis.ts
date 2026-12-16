@@ -52,6 +52,8 @@ export type BikeData = {
     brand: string;
     bike_type: (typeof BIKE_TYPE_OPTIONS)[number];
     color: (typeof COMMON_COLORS)[number];
+    /** The paint's actual colour, read from the photo; unset when the colour was picked by hand. */
+    color_hex?: string;
     gears: {
       front: (typeof GEAR_FRONT_OPTIONS)[number];
       back: (typeof GEAR_BACK_OPTIONS)[number];
@@ -87,11 +89,12 @@ const BIKE_SCHEMA = {
     bike: {
       type: 'object',
       additionalProperties: false,
-      required: ['brand', 'bike_type', 'color', 'gears', 'brakes', 'dampers', 'electric'],
+      required: ['brand', 'bike_type', 'color', 'color_hex', 'gears', 'brakes', 'dampers', 'electric'],
       properties: {
         brand: { type: 'string' },
         bike_type: { type: 'string', enum: BIKE_TYPE_OPTIONS },
         color: { type: 'string', enum: COMMON_COLORS },
+        color_hex: { type: 'string', pattern: '^#[0-9A-Fa-f]{6}$' },
         gears: pair(
           { type: 'string', enum: GEAR_FRONT_OPTIONS },
           { type: 'string', enum: GEAR_BACK_OPTIONS }
@@ -109,7 +112,8 @@ const BIKE_SCHEMA = {
 
 const PROMPT =
   'Analyze this bicycle image. brand = bike brand name. color = the color that ' +
-  'covers most of the bike. dampers = suspension fork (front) / rear shock (back).';
+  'covers most of the bike. color_hex = the hex value of that same paint as it looks ' +
+  'in the photo, ignoring glare, shadows and the background. dampers = suspension fork (front) / rear shock (back).';
 
 type ResponsesOutput = {
   output?: { type: string; content?: { type: string; text?: string }[] }[];

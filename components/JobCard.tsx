@@ -38,7 +38,7 @@ export const JobCard = memo(function JobCard({
   const imageUrl = jobImageUrl(job.imagePath);
   // No photo: the placeholder takes the bike's colour and names brand and type.
   const bike = job.bike?.bike ?? null;
-  const placeholderText = bike ? textColorOnBike(bike.color) : colors.textFaint;
+  const placeholderText = bike ? textColorOnBike(bike) : colors.textFaint;
   const [expanded, setExpanded] = useState(false);
   const [contentHeight, setContentHeight] = useState(0);
   const progress = useRef(new Animated.Value(0)).current;
@@ -93,7 +93,7 @@ export const JobCard = memo(function JobCard({
               style={[
                 styles.thumb,
                 styles.thumbEmpty,
-                bike && { backgroundColor: bikeColorHex(bike.color) },
+                bike && { backgroundColor: bikeColorHex(bike) },
               ]}
             >
               <Ionicons name="bicycle" size={96} color={placeholderText} />

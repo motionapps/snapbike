@@ -7,25 +7,11 @@ import { bikeLabel } from '../lib/bikeLabels';
 import type { CommentField } from './JobNotesModal';
 import { styles } from './CurrentBikeBar.styles';
 
-/** Bike colours light enough to need dark text on top. */
-const LIGHT_COLORS = new Set([
-  'white',
-  'yellow',
-  'orange',
-  'pink',
-  'silver',
-  'gold',
-  'lime',
-  'cyan',
-  'beige',
-  'gray',
-]);
-
 /**
  * Hex per bike colour. CSS colour names don't match how the colours are
  * named (CSS "brown" is a blood red), so each one is set explicitly.
  */
-const BIKE_COLOR_HEX: Record<string, string> = {
+const BIKE_COLOR_HEX: Record<BikeData['bike']['color'], string> = {
   black: '#1A1A1A',
   white: '#F2F2F2',
   red: '#D32F2F',
@@ -48,14 +34,19 @@ const BIKE_COLOR_HEX: Record<string, string> = {
   beige: '#D9C7A3',
 };
 
-/** Display colour for a bike colour name. */
-export function bikeColorHex(color: string): string {
-  return BIKE_COLOR_HEX[color] ?? color;
+/** Display colour for a bike: the one read from its photo, else the named colour's. */
+export function bikeColorHex(bike: Pick<BikeData['bike'], 'color' | 'color_hex'>): string {
+  return bike.color_hex ?? BIKE_COLOR_HEX[bike.color];
 }
 
-/** Text colour that reads on top of a bike colour. */
-export function textColorOnBike(color: string): string {
-  return LIGHT_COLORS.has(color) ? '#0B0F14' : '#FFFFFF';
+/** Text colour that reads on top of a bike's colour, from its WCAG luminance. */
+export function textColorOnBike(bike: Pick<BikeData['bike'], 'color' | 'color_hex'>): string {
+  const hex = bikeColorHex(bike);
+  const [r, g, b] = [1, 3, 5].map((start) => {
+    const channel = parseInt(hex.slice(start, start + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.25 ? '#0B0F14' : '#FFFFFF';
 }
 
 type Props = {
@@ -93,8 +84,8 @@ export function CurrentBikeBar({
   const bikeText = bike
     ? [bike.brand, bikeLabel(bike.bike_type)].filter(Boolean).join(' · ')
     : '';
-  const background = bike ? bikeColorHex(bike.color) : colors.cardRaised;
-  const textColor = bike ? textColorOnBike(bike.color) : '#FFFFFF';
+  const background = bike ? bikeColorHex(bike) : colors.cardRaised;
+  const textColor = bike ? textColorOnBike(bike) : '#FFFFFF';
   const warning = customerWarning(customer);
 
   if (compact) {

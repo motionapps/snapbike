@@ -61,8 +61,9 @@ const SWATCHES: Record<string, string> = {
   lime: '#A4D233', cyan: '#2EC4E6', magenta: '#D6339C', beige: '#E8D9B5',
 };
 
-function Swatch({ value }: { value: string }) {
-  const color = SWATCHES[value];
+/** `hex` overrides the named colour's swatch. */
+function Swatch({ value, hex }: { value: string; hex?: string }) {
+  const color = hex ?? SWATCHES[value];
   if (!color) return null;
   return <View style={[styles.swatch, { backgroundColor: color }]} />;
 }
@@ -124,7 +125,8 @@ const FIELDS: Field[] = [
     options: COMMON_COLORS,
     mode: 'filter',
     get: (b) => b.color,
-    set: (b, v) => ({ ...b, color: v as Bike['color'] }),
+    // Picked by hand: the photo's hex no longer applies.
+    set: (b, v) => ({ ...b, color: v as Bike['color'], color_hex: undefined }),
   },
   {
     label: 'Växel fram',
@@ -490,7 +492,12 @@ function FieldRow({ field, bike, divider, stacked, readOnly, onChange, onOpen }:
       <View style={textStyle}>
         <Text style={labelStyle}>{field.label}</Text>
         <View style={valueWrapStyle}>
-          {field.kind === 'options' ? <Swatch value={field.get(bike)} /> : null}
+          {field.kind === 'options' ? (
+            <Swatch
+              value={field.get(bike)}
+              hex={field.options === COMMON_COLORS ? bike.color_hex : undefined}
+            />
+          ) : null}
           {spokenField ? <Ionicons name="checkmark-circle" size={16} color={colors.ok} /> : null}
           <View style={styles.valueTexts}>
             <Text style={[valueStyle, styles.valueText, spokenField && styles.valueSet]}>{value}</Text>
