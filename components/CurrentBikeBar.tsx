@@ -100,6 +100,21 @@ export function CurrentBikeBar({
   if (compact) {
     return (
       <View style={styles.compact}>
+        {/* The badge is last, so it stays in place when the buttons are hidden. */}
+        {comments ? (
+          <>
+            <CommentButton
+              label="Verkstadskommentar"
+              filled={comments.mechanicComment.trim() !== ''}
+              onPress={() => onOpenComment('mechanicComment')}
+            />
+            <CommentButton
+              label="Kundkommentar"
+              filled={comments.customerComment.trim() !== ''}
+              onPress={() => onOpenComment('customerComment')}
+            />
+          </>
+        ) : null}
         <Pressable
           onPress={onPress}
           style={[styles.row, styles.compactChip, { backgroundColor: background }]}
@@ -129,20 +144,6 @@ export function CurrentBikeBar({
             </View>
           ) : null}
         </Pressable>
-        {comments ? (
-          <>
-            <CommentButton
-              label="Verkstadskommentar"
-              filled={comments.mechanicComment.trim() !== ''}
-              onPress={() => onOpenComment('mechanicComment')}
-            />
-            <CommentButton
-              label="Kundkommentar"
-              filled={comments.customerComment.trim() !== ''}
-              onPress={() => onOpenComment('customerComment')}
-            />
-          </>
-        ) : null}
       </View>
     );
   }

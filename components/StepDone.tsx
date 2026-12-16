@@ -24,14 +24,29 @@ export function StepLock({ tab, gap, children }: { tab: StepTab; gap: number; ch
   );
 }
 
-/** Grey "Låst" strip under a tab's header while the tab is Klar. */
+/** Grey "Låst" strip under a tab's header while the tab is Klar; pressing it unlocks the tab. */
 export function LockedBanner({ tab, style }: { tab: StepTab; style?: StyleProp<ViewStyle> }) {
-  if (!useStepLocked(tab)) return null;
+  const locked = useStepLocked(tab);
+  const setStepDone = useSetStepDone(tab);
+  const [failed, setFailed] = useState(false);
+  if (!locked) return null;
+
+  const unlock = () => {
+    setFailed(false);
+    setStepDone(false).catch(() => setFailed(true));
+  };
+
   return (
-    <View style={[styles.banner, style]}>
+    <Pressable
+      accessibilityRole="button"
+      onPress={unlock}
+      style={({ pressed }) => [styles.banner, style, pressed && styles.buttonPressed]}
+    >
       <Ionicons name="lock-closed" size={12} color={colors.text} />
-      <Text style={styles.bannerText}>LÅST · LÅS UPP LÄNGST NER</Text>
-    </View>
+      <Text style={styles.bannerText}>
+        {failed ? 'KUNDE INTE LÅSA UPP · FÖRSÖK IGEN' : 'LÅST · TRYCK FÖR ATT LÅSA UPP'}
+      </Text>
+    </Pressable>
   );
 }
 
