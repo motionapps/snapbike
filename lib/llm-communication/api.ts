@@ -13,7 +13,7 @@ import { bikeLabel } from '../bikeLabels';
 import { NOTHING_SPOKEN, SpokenBike, withSpoken } from '../spokenBike';
 import { callServiceAi } from '../bikeofficeApi';
 import { productFromSearch, searchProducts, SearchProduct } from '../productSearch';
-import { NewProduct, Product, Task, PriceItem, Side, uid } from '../types';
+import { NewProduct, Product, Task, PriceItem, Side, openChoices, uid } from '../types';
 
 /** Transkriberingen körs på BikeOffice-servern, som alltid har nyckeln. */
 export const hasOpenAiKey: boolean = true;
@@ -571,7 +571,8 @@ export async function refineTask(
   bike: BikeData['bike'] | null
 ): Promise<Task> {
   // Products kept as they were may not be searched again; keep their details.
-  const choices = task.productChoices ?? [];
+  // A picked choice is sent as its product only: the AI never gets a part in both.
+  const choices = openChoices(task);
   [...task.products, ...choices.flatMap((choice) => choice.options)].forEach(({ id: _id, ...product }) => {
     if (product.articleNumber) hitByArticle.set(product.articleNumber, product);
   });

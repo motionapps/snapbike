@@ -41,7 +41,8 @@ export function ChecklistRow({
   task: Task;
   bike: BikeData['bike'] | null;
   onSetDone: (done: boolean) => void;
-  onChangeChoices: (patch: ProductChoicePatch) => void;
+  /** Left out while the customer is picking. */
+  onChangeChoices?: (patch: ProductChoicePatch) => void;
   onOpen: () => void;
 }) {
   const dx = useRef(new Animated.Value(0)).current;
@@ -183,6 +184,7 @@ export function TaskDetailModal({
                 </ProductLine>
               </View>
             ))}
+            <ProductChoices task={current} bike={null} />
           </View>
 
           <Text style={styles.label}>KOMMENTAR</Text>

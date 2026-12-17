@@ -12,10 +12,13 @@ import { styles } from './ProductResultCard.styles';
 /** A product to pick, with its photo; only what the customer may see, so no purchase price. */
 export function ProductResultCard({
   product,
+  priceLabel = product.price > 0 ? `${product.price} kr` : '– kr',
   onPick,
   onRemove,
 }: {
   product: NewProduct;
+  /** Replaces the product's price, e.g. "+45 kr". */
+  priceLabel?: string;
   onPick: () => void;
   onRemove?: () => void;
 }) {
@@ -63,7 +66,7 @@ export function ProductResultCard({
             <View style={styles.meta}>
               <ProductMeta product={product} />
             </View>
-            <Text style={styles.price}>{product.price > 0 ? `${product.price} kr` : '– kr'}</Text>
+            <Text style={styles.price}>{priceLabel}</Text>
           </View>
         </View>
       </Pressable>

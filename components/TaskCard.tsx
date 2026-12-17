@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 import { colors } from '../lib/theme';
-import { NewProduct, Side, Task, taskTotal } from '../lib/types';
+import { NewProduct, Side, Task, openChoices, taskTotal } from '../lib/types';
 import { BikeData } from '../lib/bikeAnalysis';
 import { needsSide, sideLabel, standardProductsFor, taskWarnings } from '../lib/prices';
 import { recordProductUse } from '../lib/productSearch';
@@ -198,7 +198,7 @@ export function TaskCard({
 
       <ProductChoices task={task} bike={bike} onChange={(patch) => onChangeChoices(task.id, patch)} />
 
-      {task.products.length > 0 ? (
+      {task.products.length > 0 || openChoices(task).length > 0 ? (
         <View style={styles.totalRow}>
           <Text style={styles.totalLabel}>Totalt:</Text>
           <Text style={[styles.totalPrice, rejected && styles.priceStruck]}>

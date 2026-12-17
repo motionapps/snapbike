@@ -6,7 +6,18 @@ import { standardProductsFor } from '../lib/prices';
 import { recordProductUse } from '../lib/productSearch';
 import { colors } from '../lib/theme';
 import { BikeData } from '../lib/bikeAnalysis';
-import { Product, Task, uid } from '../lib/types';
+import {
+  Product,
+  ProductChoice,
+  Task,
+  customerOptions,
+  needsStaffPick,
+  openChoices,
+  optionPriceLabel,
+  sortedOptions,
+  standardPrice,
+  uid,
+} from '../lib/types';
 import { AddProductModal } from './AddProductModal';
 import { FitPressable } from './FitPressable';
 import { TaskCardGrid } from './TaskCardGrid';
@@ -16,10 +27,16 @@ import { ProductResultCard } from './ProductResultCard';
 /** What picking or editing the alternatives changes on the task. */
 export type ProductChoicePatch = Pick<Task, 'products' | 'productChoices'>;
 
+const cellTitle = (choice: ProductChoice) =>
+  needsStaffPick(choice)
+    ? 'Flera alternativ hittades, var god välj'
+    : `Kunden väljer · ${customerOptions(choice).length} alternativ från ${standardPrice(choice).toLocaleString('sv-SE')} kr`;
+
 /**
- * One cell per part where the AI found several products that may fit. Tapping
- * it opens the alternatives: pick one (it becomes the task's product), remove
- * some or add another.
+ * One cell per part where the AI found several products that may fit and none
+ * is picked. Tapping it opens the alternatives, cheapest first: pick one (it
+ * becomes the task's product), remove some or add another. Left as it is, the
+ * customer picks.
  */
 export function ProductChoices({
   task,
@@ -28,13 +45,14 @@ export function ProductChoices({
 }: {
   task: Task;
   bike: BikeData['bike'] | null;
-  onChange: (patch: ProductChoicePatch) => void;
+  /** Without it the cells only inform. */
+  onChange?: (patch: ProductChoicePatch) => void;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const columns = productCardColumns(useWindowDimensions().width);
   const choices = task.productChoices ?? [];
-  const open = choices.find((choice) => choice.id === openId);
+  const open = openChoices(task).find((choice) => choice.id === openId);
 
   const close = () => {
     setAdding(false);
@@ -44,7 +62,7 @@ export function ProductChoices({
   const pick = (product: Product) => {
     close();
     recordProductUse(product);
-    onChange({
+    onChange?.({
       products: [...task.products, product],
       productChoices: choices.filter((choice) => choice.id !== openId),
     });
@@ -53,7 +71,7 @@ export function ProductChoices({
   /** Removing the last alternative removes the cell. */
   const setOptions = (options: Product[]) => {
     if (options.length === 0) close();
-    onChange({
+    onChange?.({
       products: task.products,
       productChoices: choices
         .map((choice) => (choice.id === openId ? { ...choice, options } : choice))
@@ -63,17 +81,20 @@ export function ProductChoices({
 
   return (
     <>
-      {choices.map((choice) => (
+      {openChoices(task).map((choice) => (
         <Pressable
           key={choice.id}
           onPress={() => setOpenId(choice.id)}
+          disabled={!onChange}
           style={({ pressed }) => [styles.cell, pressed && styles.pressed]}
         >
           <View style={styles.text}>
             <Text style={styles.cellPart}>{choice.part}</Text>
-            <Text style={styles.cellTitle}>Flera alternativ hittades, var god välj</Text>
+            <Text style={styles.cellTitle}>{cellTitle(choice)}</Text>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.accentLight} />
+          {onChange ? (
+            <Ionicons name="chevron-forward" size={18} color={colors.accentLight} />
+          ) : null}
         </Pressable>
       ))}
       <Modal visible={!!open} transparent animationType="fade" onRequestClose={close}>
@@ -88,10 +109,11 @@ export function ProductChoices({
             </View>
             <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
               <TaskCardGrid gap={10} columns={columns}>
-                {open?.options.map((product) => (
+                {open && sortedOptions(open).map((product) => (
                   <ProductResultCard
                     key={product.id}
                     product={product}
+                    priceLabel={optionPriceLabel(open, product)}
                     onPick={() => pick(product)}
                     onRemove={() => setOptions(open.options.filter((p) => p.id !== product.id))}
                   />

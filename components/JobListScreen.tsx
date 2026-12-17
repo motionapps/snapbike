@@ -23,8 +23,11 @@ import {
   NewProduct,
   Task,
   approvedTotal,
+  applyPicks,
   hasOpenChoices,
+  hasStaffPicksLeft,
   jobTotal,
+  pickedOption,
   splitJobList,
   taskTotal,
   tasksTotal,
@@ -39,7 +42,7 @@ import { useStaff } from './StaffProvider';
 import { StepEmployeePicker, useEnsureStepEmployee } from './StepEmployee';
 import { Message, MessageDialog, MIC_DENIED } from './MessageDialog';
 import { ChecklistRow, TaskDetailModal } from './TaskChecklist';
-import type { ProductChoicePatch } from './ProductChoices';
+import { ProductChoicePatch, ProductChoices } from './ProductChoices';
 import { ProductLine } from './ProductDetail';
 import { TaskCard } from './TaskCard';
 import { TaskCardGrid } from './TaskCardGrid';
@@ -56,15 +59,27 @@ const timeFormat = new Intl.DateTimeFormat('sv-SE', {
   minute: '2-digit',
 });
 
+/** Takes over what the customer picked on the link, also when they change it later. */
+function mergePicks(task: Task, stored?: Task): Task {
+  if (!stored?.approval) return task;
+  const picks: Record<string, string> = {};
+  for (const choice of task.productChoices ?? []) {
+    const picked = pickedOption(stored, choice);
+    if (picked && picked.id !== pickedOption(task, choice)?.id) picks[choice.id] = picked.id;
+  }
+  return applyPicks(task, picks);
+}
+
 /** Takes customer answers from the stored list for tasks still unanswered locally. */
 function mergeApprovals(local: Task[], stored: Task[]): Task[] {
   const answers = new Map(stored.filter((t) => t.approval).map((t) => [t.id, t.approval]));
   let changed = false;
   const merged = local.map((task) => {
-    const approval = answers.get(task.id);
-    if (task.approval || !approval) return task;
+    const approval = task.approval ?? answers.get(task.id);
+    const picked = mergePicks(task, stored.find((t) => t.id === task.id));
+    if (picked === task && task.approval === approval) return task;
     changed = true;
-    return { ...task, approval };
+    return { ...picked, approval };
   });
   return changed ? merged : local;
 }
@@ -74,10 +89,11 @@ function mergeReceptionApprovals(local: Task[], stored: Task[]): Task[] {
   const answers = new Map(stored.filter((t) => t.approval).map((t) => [t.id, t.approval]));
   let changed = false;
   const merged = local.map((task) => {
-    const approval = answers.get(task.id);
-    if (!approval || task.approval === approval) return task;
+    const approval = answers.get(task.id) ?? task.approval;
+    const picked = mergePicks(task, stored.find((t) => t.id === task.id));
+    if (picked === task && task.approval === approval) return task;
     changed = true;
-    return { ...task, approval };
+    return { ...picked, approval };
   });
   return changed ? merged : local;
 }
@@ -177,7 +193,12 @@ export function JobListScreen({ active }: { active: boolean }) {
         task={task}
         bike={bike}
         onSetDone={(done) => patchTask(task.id, { done })}
-        onChangeChoices={(patch) => patchTask(task.id, patch)}
+        // Sent and unanswered: the customer is picking. "Ändra" takes it back.
+        onChangeChoices={
+          sent && !task.approval && inspectionTasks.includes(task)
+            ? undefined
+            : (patch) => patchTask(task.id, patch)
+        }
         onOpen={() => setOpenTaskId(task.id)}
       />
     );
@@ -383,8 +404,10 @@ export function JobListScreen({ active }: { active: boolean }) {
     if (jobListSend) setPreviewToken(jobListSend.shareToken);
   };
 
-  // The customer sees both lists, so every part must be picked before sending.
-  const openChoices = hasOpenChoices([...tasks, ...inspectionTasks]);
+  // The customer sees both lists and picks among the alternatives themselves; a
+  // verbal approval has no such step, so there every part must be picked first.
+  const staffPicksLeft = hasStaffPicksLeft([...tasks, ...inspectionTasks]);
+  const choicesOpen = hasOpenChoices([...tasks, ...inspectionTasks]);
   const split = splitJobList(inspectionTasks);
   const renderTask = (task: Task) =>
     checklist ? (
@@ -521,21 +544,23 @@ export function JobListScreen({ active }: { active: boolean }) {
         {inspectionTasks.length > 0 ? (
           <View style={styles.actions}>
             {busy ? <ActivityIndicator color={colors.textSecondary} /> : null}
-            {openChoices && (changed || !sent) ? (
+            {(staffPicksLeft && !sent) || (choicesOpen && changed) ? (
               <View style={styles.errorBox}>
                 <Ionicons name="warning-outline" size={16} color={colors.danger} />
                 <Text style={styles.errorText}>
-                  Välj komponent på alla jobb innan jobblistan kan skickas eller godkännas.
+                  {staffPicksLeft
+                    ? 'Välj komponent där kunden inte har minst två alternativ med pris, innan jobblistan skickas.'
+                    : 'Välj komponent på alla jobb för att kunna godkänna muntligt. Skickar du listan väljer kunden själv.'}
                 </Text>
               </View>
             ) : null}
             {changed ? (
               <>
-                <PrimaryButton label="Skicka igen" icon="send" disabled={busy || openChoices} fit onPress={send} />
+                <PrimaryButton label="Skicka igen" icon="send" disabled={busy || staffPicksLeft} fit onPress={send} />
                 <SecondaryButton
                   label="Muntligt godkänt av kund"
                   icon="call-outline"
-                  disabled={busy || openChoices}
+                  disabled={busy || choicesOpen}
                   fit
                   onPress={approveVerbally}
                 />
@@ -555,7 +580,7 @@ export function JobListScreen({ active }: { active: boolean }) {
                   <PrimaryButton
                     label={jobId ? 'Skicka till kund' : 'Sparar…'}
                     icon="send"
-                    disabled={busy || !jobListSend || openChoices}
+                    disabled={busy || !jobListSend || staffPicksLeft}
                     onPress={send}
                   />
                 </View>
@@ -716,6 +741,7 @@ function TaskRow({ task }: { task: Task }) {
               <Text style={styles.rowProduct}>{product.name}</Text>
             </ProductLine>
           ))}
+          {rejected ? null : <ProductChoices task={task} bike={null} />}
         </View>
         {rejected ? <Text style={[styles.rowBadge, styles.badgeRejected]}>NEKAD</Text> : null}
         <Text style={[styles.rowPrice, rejected && styles.struck]}>{kr(taskTotal(task))}</Text>

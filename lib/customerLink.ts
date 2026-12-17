@@ -62,9 +62,11 @@ export async function fetchCustomerJob(token: string): Promise<CustomerJob | nul
 
 export async function sendCustomerResponse(
   token: string,
-  approvals: Record<string, 'godkänd' | 'nekad'>
+  approvals: Record<string, 'godkänd' | 'nekad'>,
+  /** Choice id -> picked product id. */
+  picks: Record<string, string>
 ): Promise<void> {
-  const { error } = await supabase.rpc('service_customer_respond', { token, approvals });
+  const { error } = await supabase.rpc('service_customer_respond', { token, approvals, picks });
   if (error) {
     throw new Error(
       error.message.includes('locked')

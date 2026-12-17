@@ -25,7 +25,11 @@ export type Product = {
 /** A product before it gets an id in a task. */
 export type NewProduct = Omit<Product, 'id'>;
 
-/** A part where several products fit; staff picks one, which moves to the task's products. */
+/**
+ * A part where several products fit. Staff picks one, which moves to the task's
+ * products and removes the choice, or leaves it to the customer. The customer's
+ * pick is added to the products but the choice stays, so they can change it.
+ */
 export type ProductChoice = {
   id: string;
   /** What the options are for, e.g. "Kedja". */
@@ -42,7 +46,7 @@ export type Task = {
   category: string;
   price: number;
   products: Product[];
-  /** Parts still to be picked; not in the total, and the Jobblista can't be sent until they are. */
+  /** Until one is picked, the cheapest option counts in the total. */
   productChoices?: ProductChoice[];
   /** 'kritisk' = trafikfarligt/måste åtgärdas innan cykeln kan användas. */
   severity?: 'kritisk' | 'normal';
@@ -255,13 +259,79 @@ export function uid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 }
 
+/** Labour, products and the standard price of the parts still to be picked. */
 export function taskTotal(task: Task): number {
-  return task.price + task.products.reduce((p, prod) => p + productTotal(prod), 0);
+  return task.price + taskProductsTotal(task);
+}
+
+export function taskProductsTotal(task: Task): number {
+  return (
+    task.products.reduce((sum, product) => sum + productTotal(product), 0) +
+    openChoices(task).reduce((sum, choice) => sum + standardPrice(choice), 0)
+  );
+}
+
+/** Cheapest first; products without a price last. */
+export function sortedOptions(choice: ProductChoice): Product[] {
+  const rank = (product: Product) => (product.price > 0 ? productTotal(product) : Infinity);
+  return [...choice.options].sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b)));
+}
+
+/** The options the customer can pick from: only those with a price, cheapest first. */
+export function customerOptions(choice: ProductChoice): Product[] {
+  return sortedOptions(choice).filter((product) => product.price > 0);
+}
+
+/** The cheapest option's price; it counts until something else is picked. */
+export function standardPrice(choice: ProductChoice): number {
+  const [cheapest] = customerOptions(choice);
+  return cheapest ? productTotal(cheapest) : 0;
+}
+
+/** The standard price for the cheapest option, "+45 kr" for the others. */
+export function optionPriceLabel(choice: ProductChoice, product: Product): string {
+  if (product.price <= 0) return '– kr';
+  const standard = standardPrice(choice);
+  return product.id === customerOptions(choice)[0].id
+    ? `${standard.toLocaleString('sv-SE')} kr`
+    : `+${(productTotal(product) - standard).toLocaleString('sv-SE')} kr`;
+}
+
+/** The option already among the task's products. */
+export function pickedOption(task: Task, choice: ProductChoice): Product | undefined {
+  return task.products.find((product) => choice.options.some((option) => option.id === product.id));
+}
+
+/** The choices where no option is picked yet. */
+export function openChoices(task: Task): ProductChoice[] {
+  return (task.productChoices ?? []).filter((choice) => !pickedOption(task, choice));
+}
+
+/** Puts the picked options (choice id -> product id) among the task's products; same rule as service_apply_picks. */
+export function applyPicks(task: Task, picks: Record<string, string>): Task {
+  let products = task.products;
+  for (const choice of task.productChoices ?? []) {
+    const picked = choice.options.find((option) => option.id === picks[choice.id]);
+    if (!picked) continue;
+    const optionIds = new Set(choice.options.map((option) => option.id));
+    products = [...products.filter((product) => !optionIds.has(product.id)), picked];
+  }
+  return products === task.products ? task : { ...task, products };
 }
 
 /** Whether a task the customer hasn't denied still has a part to pick. */
 export function hasOpenChoices(tasks: Task[]): boolean {
-  return tasks.some((task) => task.approval !== 'nekad' && !!task.productChoices?.length);
+  return tasks.some((task) => task.approval !== 'nekad' && openChoices(task).length > 0);
+}
+
+/** A choice with fewer than two priced options leaves the customer nothing to choose between. */
+export function needsStaffPick(choice: ProductChoice): boolean {
+  return customerOptions(choice).length < 2;
+}
+
+/** Whether the list can't be sent until staff has picked a part. */
+export function hasStaffPicksLeft(tasks: Task[]): boolean {
+  return tasks.some((task) => task.approval !== 'nekad' && openChoices(task).some(needsStaffPick));
 }
 
 /** Unit price × quantity. */

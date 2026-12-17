@@ -13,7 +13,7 @@ import {
 import { jobImageUrl } from '../lib/supabase';
 import { heardWords } from '../lib/spokenBike';
 import { colors, jobDetailColors } from '../lib/theme';
-import { Job, JobStatus, jobTotal, productTotal } from '../lib/types';
+import { Job, JobStatus, jobTotal, openChoices, productTotal, standardPrice, taskProductsTotal } from '../lib/types';
 
 const kr = (n: number) => `${n.toLocaleString('sv-SE')} kr`;
 import { BikeDetails } from './BikeDetails';
@@ -70,7 +70,7 @@ export function JobDetailModal({
     : [];
   const laborTotal = overviewTasks.reduce((sum, task) => sum + task.price, 0);
   const productsTotal = overviewTasks.reduce(
-    (sum, task) => sum + task.products.reduce((p, prod) => p + productTotal(prod), 0),
+    (sum, task) => sum + taskProductsTotal(task),
     0
   );
 
@@ -315,6 +315,12 @@ export function JobDetailModal({
                           </Text>
                         </ProductLine>
                         <Text style={styles.overviewLine}>{kr(productTotal(product))}</Text>
+                      </View>
+                    ))}
+                    {openChoices(task).map((choice) => (
+                      <View key={choice.id} style={styles.overviewLineRow}>
+                        <Text style={styles.overviewLine}>{choice.part} (ej vald)</Text>
+                        <Text style={styles.overviewLine}>från {kr(standardPrice(choice))}</Text>
                       </View>
                     ))}
                     {task.note?.trim() ? (

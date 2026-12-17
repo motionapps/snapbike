@@ -31,7 +31,18 @@ import { INSPECTION_TEMPLATE, inspectionItemsForTitle } from '../lib/inspection'
 import { jobImageUrl } from '../lib/supabase';
 import { inspectionImageUrl, taskImageUrl } from '../lib/taskImages';
 import { statusColors } from '../lib/theme';
-import { CUSTOMER_STATUS_LABELS, Task, approvedTotal, splitJobList, taskTotal } from '../lib/types';
+import {
+  CUSTOMER_STATUS_LABELS,
+  Task,
+  applyPicks,
+  approvedTotal,
+  customerOptions,
+  needsStaffPick,
+  optionPriceLabel,
+  pickedOption,
+  splitJobList,
+  taskTotal,
+} from '../lib/types';
 import { c, styles } from './CustomerView.styles';
 
 type Approval = 'godkänd' | 'nekad';
@@ -57,6 +68,8 @@ export function CustomerView({ token, preview = isPreviewLocation() }: { token: 
   const [job, setJob] = useState<CustomerJob | null>(null);
   const [state, setState] = useState<'loading' | 'missing' | 'ready'>('loading');
   const [decisions, setDecisions] = useState<Record<string, Approval>>({});
+  /** Choice id -> picked product id. */
+  const [picks, setPicks] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [showPhoto, setShowPhoto] = useState(false);
   const [sending, setSending] = useState(false);
@@ -73,11 +86,18 @@ export function CustomerView({ token, preview = isPreviewLocation() }: { token: 
       const job = preview ? { ...data, inspectionTasks: data.draftInspectionTasks } : data;
       setJob(job);
       const initial: Record<string, Approval> = {};
+      const initialPicks: Record<string, string> = {};
       // Everything is approved unless the customer has denied it.
       for (const task of [...job.tasks, ...(job.inspectionTasks ?? [])]) {
         initial[task.id] = task.approval ?? 'godkänd';
+        // The cheapest alternative is picked until the customer takes another.
+        for (const choice of task.productChoices ?? []) {
+          const picked = pickedOption(task, choice) ?? customerOptions(choice)[0];
+          if (picked) initialPicks[choice.id] = picked.id;
+        }
       }
       setDecisions(initial);
+      setPicks(initialPicks);
       setState('ready');
     } catch {
       setState('missing');
@@ -88,7 +108,9 @@ export function CustomerView({ token, preview = isPreviewLocation() }: { token: 
     load();
   }, [token]);
 
-  const listTasks = job?.inspectionTasks ?? [];
+  // With the picked alternatives among the products, so every sum follows them.
+  const receptionTasks = (job?.tasks ?? []).map((task) => applyPicks(task, picks));
+  const listTasks = (job?.inspectionTasks ?? []).map((task) => applyPicks(task, picks));
 
   const markers = useMemo<Marker[]>(() => {
     if (!job) return [];
@@ -96,7 +118,7 @@ export function CustomerView({ token, preview = isPreviewLocation() }: { token: 
     const list: Marker[] = [];
     // Mottagning tasks carry no item ids: place them from their title.
     const receptionTasksFor = (itemId: string) =>
-      job.tasks.filter((t) => inspectionItemsForTitle(t.title).includes(itemId));
+      receptionTasks.filter((t) => inspectionItemsForTitle(t.title).includes(itemId));
     for (const section of INSPECTION_TEMPLATE) {
       for (const item of section.items) {
         const result = job.inspection?.[item.id];
@@ -119,7 +141,7 @@ export function CustomerView({ token, preview = isPreviewLocation() }: { token: 
       }
     }
     return list;
-  }, [job]);
+  }, [job, picks]);
 
   if (state === 'loading') {
     return (
@@ -149,13 +171,18 @@ export function CustomerView({ token, preview = isPreviewLocation() }: { token: 
   const selectedMarker = markers.find((m) => m.itemId === selected) ?? null;
   const photoUrl = jobImageUrl(job.imagePath);
   const split = splitJobList(listTasks);
-  const total = [...job.tasks, ...listTasks]
+  const total = [...receptionTasks, ...listTasks]
     .filter((t) => decisions[t.id] !== 'nekad')
     .reduce((sum, t) => sum + taskTotal(t), 0);
 
   const decide = (taskId: string, approval: Approval) => {
     setMessage(null);
     setDecisions((current) => ({ ...current, [taskId]: approval }));
+  };
+
+  const pickOption = (choiceId: string, productId: string) => {
+    setMessage(null);
+    setPicks((current) => ({ ...current, [choiceId]: productId }));
   };
 
   const send = async () => {
@@ -166,7 +193,7 @@ export function CustomerView({ token, preview = isPreviewLocation() }: { token: 
       for (const task of [...job.tasks, ...listTasks]) {
         if (answerable(task)) answers[task.id] = decisions[task.id];
       }
-      await sendCustomerResponse(token, answers);
+      await sendCustomerResponse(token, answers, picks);
       await load();
       setMessage('Tack! Vi har fått ditt svar.');
     } catch (err) {
@@ -187,6 +214,7 @@ export function CustomerView({ token, preview = isPreviewLocation() }: { token: 
       decision={decisions[task.id]}
       disabled={!answerable(task)}
       onDecide={decide}
+      onPickOption={pickOption}
     />
   );
 
@@ -283,6 +311,7 @@ export function CustomerView({ token, preview = isPreviewLocation() }: { token: 
                   decision={decisions[task.id]}
                   disabled={!answerable(task)}
                   onDecide={decide}
+                  onPickOption={pickOption}
                 />
               ))}
             </View>
@@ -293,17 +322,18 @@ export function CustomerView({ token, preview = isPreviewLocation() }: { token: 
       {job.tasks.length > 0 ? (
         <Section
           title="Redan godkända vid mottagning"
-          sum={job.tasks
+          sum={receptionTasks
             .filter((t) => decisions[t.id] !== 'nekad')
             .reduce((sum, t) => sum + taskTotal(t), 0)}
         >
-          {job.tasks.map((task) => (
+          {receptionTasks.map((task) => (
             <TaskRow
               key={task.id}
               task={task}
               decision={decisions[task.id]}
               disabled={!answerable(task)}
               onDecide={decide}
+              onPickOption={pickOption}
             />
           ))}
         </Section>
@@ -398,6 +428,7 @@ function TaskRow({
   decision,
   disabled,
   onDecide,
+  onPickOption,
 }: {
   task: Task;
   /** The mechanic's comment from the linked inspection item(s). */
@@ -406,6 +437,7 @@ function TaskRow({
   disabled?: boolean;
   /** Without it the task is read-only (agreed at Mottagning). */
   onDecide?: (taskId: string, approval: Approval) => void;
+  onPickOption: (choiceId: string, productId: string) => void;
 }) {
   return (
     <View style={styles.task}>
@@ -421,6 +453,41 @@ function TaskRow({
           <Text style={styles.criticalText}>Påverkar säkerheten</Text>
         </View>
       ) : null}
+      {(task.productChoices ?? [])
+        .filter((choice) => !needsStaffPick(choice))
+        .map((choice) => (
+          <View key={choice.id} style={styles.options}>
+            <Text style={styles.muted}>Välj {choice.part.toLowerCase()}</Text>
+            {customerOptions(choice).map((product) => {
+              const picked = pickedOption(task, choice)?.id === product.id;
+              return (
+                <Pressable
+                  key={product.id}
+                  onPress={() => onPickOption(choice.id, product.id)}
+                  disabled={!!disabled}
+                  role="radio"
+                  aria-checked={picked}
+                  style={[
+                    styles.option,
+                    picked && styles.optionPicked,
+                    !!disabled && !picked && styles.choiceDisabled,
+                  ]}
+                >
+                  <Ionicons
+                    name={picked ? 'radio-button-on' : 'radio-button-off'}
+                    size={20}
+                    color={picked ? c.approve : c.textSecondary}
+                  />
+                  <Text style={styles.optionName}>
+                    {product.quantity ? `${product.quantity} st ` : ''}
+                    {product.name.trim()}
+                  </Text>
+                  <Text style={styles.optionPrice}>{optionPriceLabel(choice, product)}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
       {onDecide ? (
       <View style={styles.choiceRow}>
         <Choice
