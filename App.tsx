@@ -1,10 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Archivo_700Bold } from '@expo-google-fonts/archivo/700Bold';
-import { Archivo_800ExtraBold } from '@expo-google-fonts/archivo/800ExtraBold';
-import { IBMPlexSans_400Regular } from '@expo-google-fonts/ibm-plex-sans/400Regular';
-import { IBMPlexSans_600SemiBold } from '@expo-google-fonts/ibm-plex-sans/600SemiBold';
-import { IBMPlexSans_700Bold } from '@expo-google-fonts/ibm-plex-sans/700Bold';
-import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -60,6 +54,7 @@ import {
   OrderInfo,
   Task,
 } from './lib/types';
+import { useAppFonts } from './lib/useAppFonts';
 import { useRouteSync } from './lib/useRouteSync';
 import { WEB_WIDE_MIN_WIDTH, webPage } from './lib/webEdge';
 import { styles } from './App.styles';
@@ -464,13 +459,7 @@ function Root({ router }: { router: Router }) {
 /** router: the host page's own, when embedded in BikeOffice. */
 export default function App({ router }: { router?: Router }) {
   const appRouter = useAppRouter();
-  const [fontsLoaded, fontError] = useFonts({
-    IBMPlexSans_400Regular,
-    IBMPlexSans_600SemiBold,
-    IBMPlexSans_700Bold,
-    Archivo_700Bold,
-    Archivo_800ExtraBold,
-  });
+  const [fontsLoaded, fontError] = useAppFonts();
   // On a load error, fall back to system fonts rather than a blank app.
   if (!fontsLoaded && !fontError) return null;
   return (

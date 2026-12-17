@@ -43,6 +43,7 @@ import {
   splitJobList,
   taskTotal,
 } from '../lib/types';
+import { useAppFonts } from '../lib/useAppFonts';
 import { c, styles } from './CustomerView.styles';
 
 type Approval = 'godkänd' | 'nekad';
@@ -65,6 +66,7 @@ const timeFormat = new Intl.DateTimeFormat('sv-SE', {
 });
 
 export function CustomerView({ token, preview = isPreviewLocation() }: { token: string; preview?: boolean }) {
+  useAppFonts();
   const [job, setJob] = useState<CustomerJob | null>(null);
   const [state, setState] = useState<'loading' | 'missing' | 'ready'>('loading');
   const [decisions, setDecisions] = useState<Record<string, Approval>>({});
