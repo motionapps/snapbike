@@ -19,11 +19,12 @@ import {
   setJobStatus,
   updateJobComments,
 } from '../lib/supabase';
+import { syncBookings } from '../lib/bookings';
 import { JobRef } from '../lib/router';
 import { useScrollToTop } from '../lib/scrollToTop';
 import { readTabSession, writeTabSession } from '../lib/tabSession';
 import { colors } from '../lib/theme';
-import { Job, JobStatus } from '../lib/types';
+import { CANCELLED_STATUSES, Job, JobStatus } from '../lib/types';
 import { JobCard } from './JobCard';
 import { useOrderContext } from '../lib/orderContext';
 import { CommentField } from './JobNotesModal';
@@ -51,6 +52,7 @@ type Props = {
 };
 
 const OPEN_JOB_KEY = 'service_open_job';
+const BOOKING_SYNC_MS = 5 * 60 * 1000;
 
 type Filter = 'active' | 'ready' | 'all';
 
@@ -90,7 +92,7 @@ function sortJobs(jobs: Job[], sort: SortKey): Job[] {
 
 function matchesFilter(job: Job, filter: Filter): boolean {
   if (filter === 'active') {
-    return job.status !== 'ready' && job.status !== 'delivered';
+    return job.status !== 'ready' && job.status !== 'delivered' && !CANCELLED_STATUSES.includes(job.status);
   }
   if (filter === 'ready') return job.status === 'ready';
   return true;
@@ -98,7 +100,7 @@ function matchesFilter(job: Job, filter: Filter): boolean {
 
 /** Lowercased text of customer, bike and tasks, for the free-text search. */
 function searchText(job: Job): string {
-  const parts: string[] = [];
+  const parts: string[] = [job.bookingNumber ?? ''];
   const customer = job.customer;
   if (customer) {
     parts.push(customer.firstName, customer.lastName, customer.phone, customer.email);
@@ -177,6 +179,18 @@ export function JobsScreen({
 
   useEffect(() => {
     if (active) void load();
+  }, [active, load]);
+
+  // Online bookings are fetched when the tab opens and every five minutes while it is shown.
+  useEffect(() => {
+    if (!active) return;
+    const sync = () =>
+      syncBookings()
+        .then((changed) => (changed ? load() : undefined))
+        .catch((err) => setError(err instanceof Error ? err.message : String(err)));
+    void sync();
+    const timer = setInterval(sync, BOOKING_SYNC_MS);
+    return () => clearInterval(timer);
   }, [active, load]);
 
   // A job reopened after a reload needs the list, whichever tab is shown.

@@ -209,6 +209,8 @@ export async function searchCustomers(text: string): Promise<Customer[]> {
 type JobRow = {
   id: string;
   created_at: string;
+  booked_for: string | null;
+  booking_number: string | null;
   transcript: string;
   inspection_transcript: string;
   customer_comment: string;
@@ -231,12 +233,14 @@ type JobRow = {
 };
 
 const JOB_COLUMNS =
-  'id, created_at, transcript, inspection_transcript, customer_comment, mechanic_comment, tasks, inspection_tasks, image_path, total, status, customer:service_customer(first_name, last_name, phone, email), bike, bike_number, inspection, share_token, sent_to_customer_at, customer_responded_at, received_by, inspected_by, worked_by';
+  'id, created_at, booked_for, booking_number, transcript, inspection_transcript, customer_comment, mechanic_comment, tasks, inspection_tasks, image_path, total, status, customer:service_customer(first_name, last_name, phone, email), bike, bike_number, inspection, share_token, sent_to_customer_at, customer_responded_at, received_by, inspected_by, worked_by';
 
 function toJob(row: JobRow): Job {
   return {
     id: row.id,
     createdAt: row.created_at,
+    bookedFor: row.booked_for,
+    bookingNumber: row.booking_number,
     transcript: row.transcript,
     inspectionTranscript: row.inspection_transcript,
     customerComment: row.customer_comment,

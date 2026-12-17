@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { colors } from '../lib/theme';
 import { Job, customerWarning } from '../lib/types';
 import { bikeLabel } from '../lib/bikeLabels';
+import { bookingLabel } from '../lib/bookings';
 import { bikeColorHex, textColorOnBike } from './CurrentBikeBar';
 import { styles as detailStyles } from './JobDetailModal.styles';
 import { styles } from './JobHeader.styles';
@@ -23,6 +24,7 @@ export function JobHeader({ job, onClose, onPress }: Props) {
     ? [bikeLabel(bike.bike_type), bike.brand, bikeLabel(bike.color)].filter(Boolean).join(' · ')
     : '';
   const warning = customerWarning(customer);
+  const booking = bookingLabel(job);
   const bikeColor = bike ? bikeColorHex(bike) : undefined;
   const textColor = bike ? textColorOnBike(bike) : colors.onAccent;
   const lightTint = textColor !== colors.onAccent;
@@ -46,10 +48,13 @@ export function JobHeader({ job, onClose, onPress }: Props) {
             <Text style={[styles.name, { color: textColor }]} numberOfLines={2}>
               {name || 'Okänd kund'}
             </Text>
-            {customer?.phone || bikeText || warning ? (
+            {customer?.phone || booking || bikeText || warning ? (
               <View style={styles.meta}>
                 {customer?.phone ? (
                   <Text style={[styles.detail, { color: textColor }]}>{customer.phone}</Text>
+                ) : null}
+                {booking ? (
+                  <Text style={[styles.detail, { color: textColor }]}>{booking}</Text>
                 ) : null}
                 {bikeText ? (
                   <View style={styles.bikeRow}>

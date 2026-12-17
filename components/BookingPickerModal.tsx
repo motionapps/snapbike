@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { bookingLabel, syncBookings } from '../lib/bookings';
 import { fetchJobs } from '../lib/supabase';
 import { colors } from '../lib/theme';
 import { Job } from '../lib/types';
@@ -29,8 +30,13 @@ export function BookingPickerModal({ visible, onClose, onPick }: Props) {
     if (!visible) return;
     setBookings(null);
     setError('');
-    fetchJobs({ status: 'booked' })
-      .then(setBookings)
+    const load = async () => {
+      const jobs = await fetchJobs({ status: 'booked' });
+      setBookings(jobs.sort((a, b) => (a.bookedFor ?? '').localeCompare(b.bookedFor ?? '')));
+    };
+    load()
+      .then(syncBookings)
+      .then((changed) => (changed ? load() : undefined))
       .catch((err) => setError(err instanceof Error ? err.message : String(err)));
   }, [visible]);
 
@@ -76,7 +82,7 @@ export function BookingPickerModal({ visible, onClose, onPick }: Props) {
                     <Text style={styles.rowMeta}>
                       {[
                         c?.phone,
-                        new Date(item.createdAt).toLocaleDateString('sv-SE'),
+                        bookingLabel(item) ?? new Date(item.createdAt).toLocaleDateString('sv-SE'),
                         `${item.tasks.length} jobb`,
                       ]
                         .filter(Boolean)

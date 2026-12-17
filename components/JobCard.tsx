@@ -12,6 +12,7 @@ import {
 import { jobImageUrl } from '../lib/supabase';
 import { colors } from '../lib/theme';
 import { bikeLabel } from '../lib/bikeLabels';
+import { bookingLabel } from '../lib/bookings';
 import { Job, JobStatus, jobTotal } from '../lib/types';
 import { bikeColorHex, textColorOnBike } from './CurrentBikeBar';
 import { StatusPill } from './StatusPill';
@@ -120,7 +121,7 @@ export const JobCard = memo(function JobCard({
             </View>
           ) : null}
           <Text style={styles.date}>
-            {dateFormat.format(new Date(job.createdAt))}
+            {bookingLabel(job) ?? dateFormat.format(new Date(job.createdAt))}
           </Text>
           <Text style={styles.total}>
             {jobTotal(job.tasks, job.inspectionTasks).toLocaleString('sv-SE')} kr

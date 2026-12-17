@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRef, useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { colors, statusColors } from '../lib/theme';
-import { JOB_STATUSES, JobStatus, STATUS_LABELS } from '../lib/types';
+import { CANCELLED_STATUSES, JOB_STATUSES, JobStatus, STATUS_LABELS } from '../lib/types';
 import { DropdownAnchor, OptionDropdown, measureAnchor } from './OptionDropdown';
 import { GRID_WIDTH } from './OptionGrid';
 import { styles } from './StatusPill.styles';
@@ -14,6 +14,8 @@ export const STATUS_OPTIONS = JOB_STATUSES.map((status) => ({
   leading: <View style={[styles.dot, { backgroundColor: statusColors[status] }]} />,
 }));
 
+const LIFECYCLE = JOB_STATUSES.filter((status) => !CANCELLED_STATUSES.includes(status));
+
 type Props = {
   status: JobStatus;
   onChange: (status: JobStatus) => void;
@@ -24,7 +26,7 @@ type Props = {
  * Tappable status chip with a lifecycle progress track. Opens the statuses as buttons.
  */
 export function StatusPill({ status, onChange, detail = false }: Props) {
-  const stepIndex = JOB_STATUSES.indexOf(status);
+  const stepIndex = LIFECYCLE.indexOf(status);
   const { width: windowWidth } = useWindowDimensions();
   const pillRef = useRef<View>(null);
   const [anchor, setAnchor] = useState<DropdownAnchor | null>(null);
@@ -52,7 +54,7 @@ export function StatusPill({ status, onChange, detail = false }: Props) {
       </Pressable>
 
       <View style={[styles.track, detail && styles.detailTrack]}>
-        {JOB_STATUSES.map((s, index) => (
+        {LIFECYCLE.map((s, index) => (
           <View
             key={s}
             style={[

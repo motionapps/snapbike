@@ -10,6 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { isUpcomingWebBooking } from '../lib/bookings';
 import { jobImageUrl } from '../lib/supabase';
 import { heardWords } from '../lib/spokenBike';
 import { colors, jobDetailColors } from '../lib/theme';
@@ -356,16 +357,18 @@ export function JobDetailModal({
               </View>
             </View>
 
-            <Pressable
-              onPress={() => setConfirmingDelete(true)}
-              style={({ pressed }) => [
-                styles.deleteButton,
-                pressed && styles.selectButtonPressed,
-              ]}
-            >
-              <Ionicons name="trash-outline" size={18} color={colors.danger} />
-              <Text style={styles.deleteButtonText}>Ta bort jobb</Text>
-            </Pressable>
+            {isUpcomingWebBooking(job) ? null : (
+              <Pressable
+                onPress={() => setConfirmingDelete(true)}
+                style={({ pressed }) => [
+                  styles.deleteButton,
+                  pressed && styles.selectButtonPressed,
+                ]}
+              >
+                <Ionicons name="trash-outline" size={18} color={colors.danger} />
+                <Text style={styles.deleteButtonText}>Ta bort jobb</Text>
+              </Pressable>
+            )}
           </ScrollView>
           <ZoomableImageModal uri={zoomUri} onClose={() => setZoomUri(null)} />
           <JobNotesModal
