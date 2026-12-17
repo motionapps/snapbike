@@ -88,8 +88,9 @@ const pair = (front: object, back: object) => ({
 const BIKE_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['bike'],
+  required: ['bike', 'tag_number'],
   properties: {
+    tag_number: { type: ['integer', 'null'] },
     bike: {
       type: 'object',
       additionalProperties: false,
@@ -117,18 +118,24 @@ const BIKE_SCHEMA = {
 const PROMPT =
   'Analyze this bicycle image. brand = bike brand name. color = the color that ' +
   'covers most of the bike. color_hex = the hex value of that same paint as it looks ' +
-  'in the photo, ignoring glare, shadows and the background. dampers = suspension fork (front) / rear shock (back).';
+  'in the photo, ignoring glare, shadows and the background. dampers = suspension fork (front) / rear shock (back). ' +
+  'tag_number = the number (1-100) on the workshop tag, a paper or plastic label hanging on this bike. ' +
+  'null if there is no such tag, it is not clearly readable, or it hangs on another bike. ' +
+  'Never use numbers printed on the bike, its parts, tires, boxes or price labels.';
 
 type ResponsesOutput = {
   output?: { type: string; content?: { type: string; text?: string }[] }[];
 };
 
 /**
- * Sends a photo of the bike to OpenAI and returns the prototype's BikeData.
+ * Sends a photo of the bike to OpenAI and returns the prototype's BikeData, plus
+ * the number on the bike's workshop tag ('' when none is clearly readable).
  *
  * @param imageBase64 JPEG data as base64 (no data: prefix).
  */
-export async function analyzeBikePhoto(imageBase64: string): Promise<BikeData> {
+export async function analyzeBikePhoto(
+  imageBase64: string
+): Promise<{ bike: BikeData; tagNumber: string }> {
   const json = await callServiceAi<ResponsesOutput>(
     'bike-photo',
     {
@@ -159,5 +166,6 @@ export async function analyzeBikePhoto(imageBase64: string): Promise<BikeData> {
   if (!text) {
     throw new Error('OpenAI kunde inte analysera bilden.');
   }
-  return JSON.parse(text) as BikeData;
+  const { bike, tag_number: tag } = JSON.parse(text) as BikeData & { tag_number: number | null };
+  return { bike: { bike }, tagNumber: tag && tag >= 1 && tag <= 100 ? String(tag) : '' };
 }

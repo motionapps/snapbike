@@ -471,9 +471,13 @@ export function CheckInScreen({
     }
     setBikeAnalysis({ status: 'analyzing' });
     try {
-      const bike = await analyzeBikePhoto(base64);
+      const { bike, tagNumber } = await analyzeBikePhoto(base64);
       if (run === analysisRun.current) {
         setBikeAnalysis({ status: 'ready', bike });
+        // A tag that is already set (by hand or from the booking) is kept.
+        if (tagNumber) {
+          setOrder((o) => (o.bikeNumber ? o : { ...o, bikeNumber: tagNumber }));
+        }
       }
     } catch (err) {
       if (run === analysisRun.current) {

@@ -52,7 +52,12 @@ export function CustomerModal({
       setSearchField(null);
       setMatches([]);
     }
-  }, [visible, initial, initialBikeNumber]);
+  }, [visible, initial]);
+
+  // The tag can arrive from the photo while the form is open: fill in only the tag.
+  useEffect(() => {
+    setBikeNumber((current) => current || initialBikeNumber);
+  }, [initialBikeNumber]);
 
   const searchText = searchField ? customer[searchField] : '';
   useEffect(() => {
