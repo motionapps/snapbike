@@ -595,7 +595,7 @@ export function JobListScreen({ active }: { active: boolean }) {
         ) : null}
         </StepLock>
 
-        {stepLocked ? <DoneButton tab="jobList" /> : <ReadyRow />}
+        <ReadyRow />
       </ScrollView>
 
       <TaskDetailModal
@@ -617,22 +617,47 @@ export function JobListScreen({ active }: { active: boolean }) {
 
 /**
  * Klar on the Jobblista: the bike is ready. "Skicka klarmeddelande" (on by
- * default) also messages the customer.
+ * default) also messages the customer and then shows the message in Meddelanden.
+ * Once Klar it is the unlock button, plus what went wrong if the message wasn't sent.
  */
 function ReadyRow() {
-  const { order } = useOrderContext();
+  const { order, goToMessages } = useOrderContext();
   const { storeName } = useStaff();
+  const locked = useStepLocked('jobList');
   const setStepDone = useSetStepDone('jobList');
   const ensureStepEmployee = useEnsureStepEmployee('jobList');
   const [notify, setNotify] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [smsError, setSmsError] = useState('');
   const jobId = order.bookingId;
 
   useEffect(() => {
     setNotify(true);
     setError('');
+    setSmsError('');
   }, [jobId]);
+
+  // The bike is already Klar, so a failed message must not undo that.
+  const sendReadyMessage = async () => {
+    setBusy(true);
+    setSmsError('');
+    try {
+      const name = order.customer?.firstName.trim();
+      const delivered = await sendMessageToPhone(
+        order.customer?.phone ?? '',
+        `Hej${name ? ` ${name}` : ''}! Din cykel är klar och kan hämtas hos ${storeName}. Välkommen!`
+      );
+      if (delivered) goToMessages();
+      else setSmsError('Cykeln är klar, men kunden saknar telefonnummer – inget meddelande skickades.');
+    } catch (err) {
+      setSmsError(
+        `Cykeln är klar, men klarmeddelandet skickades inte. ${err instanceof Error ? err.message : String(err)}`
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const markReady = async () => {
     setBusy(true);
@@ -641,21 +666,32 @@ function ReadyRow() {
       // Klar needs to know who did the work; Avbryt in the picker stops here.
       if (!(await ensureStepEmployee())) return;
       await setStepDone(true);
-      if (!notify) return;
-      const name = order.customer?.firstName.trim();
-      const delivered = await sendMessageToPhone(
-        order.customer?.phone ?? '',
-        `Hej${name ? ` ${name}` : ''}! Din cykel är klar och kan hämtas hos ${storeName}. Välkommen!`
-      );
-      if (!delivered) {
-        setError('Cykeln är klar, men kunden saknar telefonnummer – inget meddelande skickades.');
-      }
+      if (notify) await sendReadyMessage();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
   };
+
+  if (locked) {
+    return (
+      <View style={styles.readyWrap}>
+        {busy ? <ActivityIndicator color={colors.textSecondary} /> : null}
+        {smsError ? (
+          <View style={styles.errorBox}>
+            <Ionicons name="warning-outline" size={16} color={colors.danger} />
+            <Text style={styles.errorText}>{smsError}</Text>
+            <Pressable onPress={sendReadyMessage} disabled={busy} style={styles.editButton} hitSlop={8}>
+              <Ionicons name="refresh" size={15} color={colors.text} />
+              <Text style={styles.editButtonText}>Försök igen</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        <DoneButton tab="jobList" />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.readyWrap}>

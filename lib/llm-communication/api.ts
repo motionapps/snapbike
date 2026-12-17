@@ -274,7 +274,8 @@ const BIKE_RULES =
   'för cykeln räknas det som en specifikation. Sök då delar till jobb som byter ' +
   'drivlinedelar (kedja, kassett, växel, växelreglage) även om mekanikern inte ' +
   'nämnt någon produkt, och ta med växelsystemets namn och antalet växlar i ' +
-  'sökningen (t.ex. partId chain, "shimano 12"). Föreslå BARA delar för exakt det ' +
+  'sökningen (t.ex. partId chain, "shimano 12"). Antal växlar är antalet bak; antal ' +
+  'klingor fram avgör på samma sätt vevparti, klingor, framväxel och vänster växelreglage. Föreslå BARA delar för exakt det ' +
   'antalet växlar och det systemet: 12 växlar och Shimano → endast Shimano ' +
   '12-delade kedjor och kassetter. Växelsystem "Övrigt" = sök utan ' +
   'systemnamn. Vid navväxel gäller antalet växlarna i navet, inte kedjan. ' +
@@ -483,11 +484,12 @@ async function runToolLoop(
 function bikeSystemText(bike: BikeData['bike'] | null, spoken: SpokenBike = NOTHING_SPOKEN): string {
   const known = bike ? withSpoken(bike, spoken) : spoken;
   const electricSystem = !bike || bike.electric ? known.electric_system : undefined;
-  if (!known.gear_count && !known.gear_system && !electricSystem) return '';
+  if (!known.chainring_count && !known.gear_count && !known.gear_system && !electricSystem) return '';
   return [
     'Cykelns växlar och elsystem (angivet av personalen):',
     ...(bike ? [`- Växeltyp bak: ${bikeLabel(bike.gears.back)}`] : []),
-    ...(known.gear_count ? [`- Antal växlar: ${known.gear_count}`] : []),
+    ...(known.chainring_count ? [`- Antal klingor fram: ${known.chainring_count}`] : []),
+    ...(known.gear_count ? [`- Antal växlar bak: ${known.gear_count}`] : []),
     ...(known.gear_system ? [`- Växelsystem: ${bikeLabel(known.gear_system)}`] : []),
     ...(electricSystem ? [`- Elsystem: ${electricSystem}`] : []),
     '\n',

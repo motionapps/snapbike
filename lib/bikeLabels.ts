@@ -24,11 +24,12 @@ const LABELS: Record<string, string> = {
   other: 'Övrigt',
 };
 
-/** "12 växlar", "Shimano", "Elsystem Bosch": the bike's gear and electric system, for chips. */
+/** "2 klingor", "12 växlar", "Shimano", "Elsystem Bosch": the bike's gear and electric system, for chips. */
 export function bikeSystemLabels(
-  bike: Pick<BikeData['bike'], 'gear_count' | 'gear_system' | 'electric_system'>
+  bike: Pick<BikeData['bike'], 'chainring_count' | 'gear_count' | 'gear_system' | 'electric_system'>
 ): string[] {
   return [
+    bike.chainring_count ? `${bike.chainring_count} ${bike.chainring_count === 1 ? 'klinga' : 'klingor'}` : '',
     bike.gear_count ? `${bike.gear_count} ${bike.gear_count === 1 ? 'växel' : 'växlar'}` : '',
     bike.gear_system ? `${bikeLabel(bike.gear_system)}${bike.gear_system === 'other' ? ' växelsystem' : ''}` : '',
     bike.electric_system ? `Elsystem ${bike.electric_system}` : '',

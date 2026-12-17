@@ -14,6 +14,7 @@ import {
   BRAKE_BACK_OPTIONS,
   BRAKE_FRONT_OPTIONS,
   BikeData,
+  CHAINRING_COUNT_OPTIONS,
   COMMON_COLORS,
   ELECTRIC_SYSTEM_OPTIONS,
   GEAR_BACK_OPTIONS,
@@ -179,7 +180,15 @@ const FIELDS: Field[] = [
 // Picked by hand or heard in a recording, never by the photo analysis; they help the AI find the right parts.
 const MANUAL_FIELDS: Field[] = [
   {
-    label: 'Antal växlar',
+    label: 'Antal klingor fram',
+    kind: 'options',
+    options: CHAINRING_COUNT_OPTIONS,
+    spoken: 'chainring_count',
+    get: (b) => String(b.chainring_count ?? ''),
+    set: (b, v) => ({ ...b, chainring_count: Number(v) }),
+  },
+  {
+    label: 'Antal växlar bak',
     kind: 'options',
     options: GEAR_COUNT_OPTIONS,
     spoken: 'gear_count',

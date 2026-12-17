@@ -23,6 +23,7 @@ export type OrderContextValue = {
   setJobListSend: Dispatch<SetStateAction<JobListSendState | null>>;
   goToJobList: () => void;
   goToInspection: () => void;
+  goToMessages: () => void;
   /** What the photo shows (Jev); null until a photo is classified. */
   itemKind: ItemKind | null;
   setItemKind: Dispatch<SetStateAction<ItemKind | null>>;

@@ -150,6 +150,7 @@ function Root({ router }: { router: Router }) {
   }, [order.bookingId]);
 
   const goToJobList = useCallback(() => setTab('jobList'), []);
+  const goToMessages = useCallback(() => setTab('messages'), []);
   // Klar on Mottagning: Besiktning starts from the top.
   const [inspectionScrollReset, setInspectionScrollReset] = useState(0);
   const goToInspection = useCallback(() => {
@@ -305,6 +306,7 @@ function Root({ router }: { router: Router }) {
         setOrder,
         goToJobList,
         goToInspection,
+        goToMessages,
         itemKind,
         setItemKind,
         bikeAnalysis,
