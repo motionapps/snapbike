@@ -57,7 +57,12 @@ export function PriceTree({ items, query, renderRow }: Props) {
     if (item.kind === 'package') return matches([item.title, 'paket', 'service']);
     if (item.kind === 'add_on') return matches([item.title, 'tillägg']);
     const part = PARTS.find((p) => p.id === item.partId);
-    return matches([
+    // From the start of a word, so "ljus" doesn't find "hjuljustering".
+    const nicknameMatches = part?.nicknames.some(
+      ({ actionId, name }) =>
+        (!actionId || actionId === item.actionId) && ` ${name}`.includes(` ${q}`)
+    );
+    return nicknameMatches || matches([
       item.title,
       part?.name,
       item.category,

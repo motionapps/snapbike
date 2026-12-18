@@ -1,52 +1,52 @@
 // Auto-generated from assets/price-model/*.csv — regenerate with the snippet in assets/price-model/README.md
 export const PRICE_MODEL_CSV = {
-  parts: `part_id,parent_id,name,inspection_items,bidex_codes
-wheel,,Hjul,front:front-rim|rear:rear-rim,204060|204070|204020
-tire,wheel,Däck,front:front-tire|rear:rear-tire,204040
-tubeless,tire,Tubeless,,204080|204090
-tube,wheel,Slang,front:front-tire|rear:rear-tire,204050
-spokes,wheel,Ekrar,,204020
-hub,wheel,Nav/hjullager,front:front-hub|rear:rear-hub,204030
-brake,,Broms,front:front-brake|rear:rear-brake,
-brake_pads,brake,Bromsbelägg,,203070
-brake_disc,brake,Bromsskiva,,203050
-brake_cable,brake,Bromsvajer,mid-cables,203080
-brake_lever,brake,Bromsok/handtag/reglage,,203060|203020
-drivetrain,,Drivlina,,
-chain,drivetrain,Kedja,drive-chain,202050
-cassette,drivetrain,Kassett/frikrans,drive-cassette,202060
-jockey_wheels,drivetrain,Rulltrissor,drive-derailleur,202190
-chainring,drivetrain,Framdrev/klinga,drive-chainrings,202010
-crankset,drivetrain,Vevparti,drive-chainrings,202020
-crank_arm,crankset,Vevarm,,202030|202020
-bottom_bracket,drivetrain,Vevlager,drive-bb,202040|202140
-pedals,drivetrain,Pedaler,drive-pedals,2023
-derailleur,drivetrain,Växel,drive-derailleur,202110|202120
-derailleur_hanger,derailleur,Växelöra,,202099
-hub_gear,drivetrain,Navväxel,rear-hub,202130
-shifter,drivetrain,Växelreglage,mid-cables,202150
-shift_cable,drivetrain,Växelvajer,mid-cables,202160
-cockpit,,Styrdel,mid-stem,
-handlebar,cockpit,Styre,,205010
-bar_tape,cockpit,Styrlinda,mid-bartape,205030
-stem,cockpit,Styrstam,,205020
-headset,cockpit,Styrlager,ground-headset,201050
-grips,cockpit,Handtag,,205030
-frame,,Ram,mid-frame,
-saddle,frame,Sadel/sadelstolpe,mid-saddle,2060
-kickstand,frame,Stöd,mid-kickstand,208040
-accessories,,Tillbehör,mid-accessories,
-fender,accessories,Stänkskärm,,208010
-rack,accessories,Pakethållare,,208050
-light,accessories,Belysning,,2070
-chain_guard,accessories,Kedjeskydd,,208020
-skirt_guard,accessories,Kjolskydd,,208030
-basket,accessories,Korg,,301450|301460
-child_seat,accessories,Barnstol,,3010
-lock,accessories,Lås,,3015
-electric,,Elsystem,,2022
-display,electric,Display,,202230
-other,,Övrigt,,`,
+  parts: `part_id,parent_id,name,inspection_items,bidex_codes,nicknames
+wheel,,Hjul,front:front-rim|rear:rear-rim,204060|204070|204020,align:hjuljustering|align:hjulriktning|align:centrering|align:skevt hjul|align:kast i hjul|build:hjulbygge|replace:hjulbyte|fälg
+tire,wheel,Däck,front:front-tire|rear:rear-tire,204040,ytterdäck|cykeldäck|däckbyte
+tubeless,tire,Tubeless,,204080|204090,slanglöst|refill:tätningsvätska|refill:sealant
+tube,wheel,Slang,front:front-tire|rear:rear-tire,204050,punktering|punka|innerslang|cykelslang|slangbyte|laga däck
+spokes,wheel,Ekrar,,204020,
+hub,wheel,Nav/hjullager,front:front-hub|rear:rear-hub,204030,hjulnav|kullager|adjust:glapp i hjul
+brake,,Broms,front:front-brake|rear:rear-brake,,adjust:bromsjustering|bleed:bromsluftning|bleed:avluftning|bleed:bromsvätska|bleed:bromsolja
+brake_pads,brake,Bromsbelägg,,203070,bromsklossar|klossar|bromsgummi|bromsbackar
+brake_disc,brake,Bromsskiva,,203050,bromsrotor|rotor
+brake_cable,brake,Bromsvajer,mid-cables,203080,bromswire|bromskabel|bromslina
+brake_lever,brake,Bromsok/handtag/reglage,,203060|203020,bromsgrepp|bromshandtag|bromsspak
+drivetrain,,Drivlina,,,
+chain,drivetrain,Kedja,drive-chain,202050,cykelkedja|replace:kedjebyte|adjust:kedjespänning|adjust:spänna kedja|clean_lube:kedjesmörjning|clean_lube:olja kedja
+cassette,drivetrain,Kassett/frikrans,drive-cassette,202060,kugghjul|kuggkrans|bakdrev
+jockey_wheels,drivetrain,Rulltrissor,drive-derailleur,202190,växeltrissor|växelhjul
+chainring,drivetrain,Framdrev/klinga,drive-chainrings,202010,kugghjul|kedjeklinga|framklinga
+crankset,drivetrain,Vevparti,drive-chainrings,202020,vevset|vevarmar
+crank_arm,crankset,Vevarm,,202030|202020,pedalarm
+bottom_bracket,drivetrain,Vevlager,drive-bb,202040|202140,vevaxel|vevlagerbyte|glapp i vev
+pedals,drivetrain,Pedaler,drive-pedals,2023,trampor
+derailleur,drivetrain,Växel,drive-derailleur,202110|202120,bakväxel|framväxel|adjust:växeljustering|adjust:ställa in växlar
+derailleur_hanger,derailleur,Växelöra,,202099,växelhängare|växelfäste
+hub_gear,drivetrain,Navväxel,rear-hub,202130,service:doppservice|adjust:växeljustering|adjust:ställa in växlar|internväxel
+shifter,drivetrain,Växelreglage,mid-cables,202150,växelhandtag|växelspak|vridreglage
+shift_cable,drivetrain,Växelvajer,mid-cables,202160,växelwire|växelkabel|växellina
+cockpit,,Styrdel,mid-stem,,
+handlebar,cockpit,Styre,,205010,cykelstyre|bockstyre
+bar_tape,cockpit,Styrlinda,mid-bartape,205030,styrtejp|styrband
+stem,cockpit,Styrstam,,205020,styrfäste
+headset,cockpit,Styrlager,ground-headset,201050,headset|styrskålar|adjust:glapp i styre
+grips,cockpit,Handtag,,205030,handgrepp|gummihandtag
+frame,,Ram,mid-frame,,
+saddle,frame,Sadel/sadelstolpe,mid-saddle,2060,cykelsadel|sits|sadelstång
+kickstand,frame,Stöd,mid-kickstand,208040,cykelstöd|sidostöd|parkeringsstöd
+accessories,,Tillbehör,mid-accessories,,
+fender,accessories,Stänkskärm,,208010,stänkskärmar|skärmar|skvättskärm|stänkskydd
+rack,accessories,Pakethållare,,208050,packhållare|bagagehållare
+light,accessories,Belysning,,2070,ljus|lykta|lyktor|lampa|lampor|lyse|framlampa|baklampa|framlykta|baklykta
+chain_guard,accessories,Kedjeskydd,,208020,kedjekåpa
+skirt_guard,accessories,Kjolskydd,,208030,kjolnät|klädskydd
+basket,accessories,Korg,,301450|301460,cykelkorg|varukorg
+child_seat,accessories,Barnstol,,3010,barnsits|barnsadel|cykelstol
+lock,accessories,Lås,,3015,cykellås|ramlås|open:borttappad nyckel|open:kapa lås|open:klippa lås
+electric,,Elsystem,,2022,elfel|felkod|batteri|motorfel
+display,electric,Display,,202230,skärm|cykeldator
+other,,Övrigt,,,`,
   actions: `action_id,name
 replace,Byt
 adjust,Justera

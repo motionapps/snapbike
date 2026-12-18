@@ -12,7 +12,8 @@ kort och entydigt.
 
 ## Filerna
 
-- `parts.csv` – delträdet: `part_id, parent_id, name, inspection_items, bidex_codes`.
+- `parts.csv` – delträdet: `part_id, parent_id, name, inspection_items, bidex_codes,
+  nicknames`.
   Toppdelarna (Hjul, Broms, Drivlina …) blir jobbets kategori/etikett.
   `inspection_items` (`front:front-rim|rear:rear-rim`) placerar jobbet på
   besiktningens kontrollpunkter; en del utan egna ärver närmaste förälders.
@@ -20,6 +21,10 @@ kort och entydigt.
   från ett jobb visar bara dem. Fyra siffror tar med hela gruppen. Tomt = sök i
   alla grupper. Namnen står i `productsearch_categories_final_prod.csv` i
   `hermodex-shared`.
+  `nicknames` (`punktering|punka`) är andra ord som hittar delens rader i sökningen
+  (Lägg till jobb och Priser). Med en åtgärd framför (`service:doppservice`) gäller
+  ordet bara den åtgärden. Sökningen matchar från början av ett ord ("ljus" hittar
+  inte "hjuljustering"). Skickas inte till AI:n.
 - `actions.csv` – åtgärderna (Byt, Justera, Rikta …).
 - `prices.csv` – `part_id, action_id, conditions, label, price, has_product`.
   Jobbnamnet byggs som åtgärd + del + villkorens etiketter + `label`, t.ex.

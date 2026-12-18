@@ -36,6 +36,8 @@ export type PricePart = {
   inspectionItems: { side: string | null; id: string }[];
   /** Product search groups (Bidex category codes) the part's products are in; empty = any group. */
   bidexCodes: string[];
+  /** Other words staff search for; an actionId limits one to that action's rows. */
+  nicknames: { actionId: string | null; name: string }[];
 };
 
 export const PARTS: PricePart[] = parseCsv(PRICE_MODEL_CSV.parts).map((row) => ({
@@ -50,6 +52,13 @@ export const PARTS: PricePart[] = parseCsv(PRICE_MODEL_CSV.parts).map((row) => (
       return { side, id };
     }),
   bidexCodes: row.bidex_codes.split('|').filter(Boolean),
+  nicknames: row.nicknames
+    .split('|')
+    .filter(Boolean)
+    .map((nickname) => {
+      const [actionId, name] = nickname.includes(':') ? nickname.split(':') : [null, nickname];
+      return { actionId, name };
+    }),
 }));
 
 const PART_BY_ID = new Map(PARTS.map((part) => [part.id, part]));
