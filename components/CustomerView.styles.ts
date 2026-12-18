@@ -15,12 +15,15 @@ export const c = {
   primary: '#16202A',
 };
 
+/** The customer page is a centred column on wider screens. */
+export const PAGE_MAX_WIDTH = 640;
+
 export const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.bg },
   tabs: {
     flexDirection: 'row',
     width: '100%',
-    maxWidth: 640,
+    maxWidth: PAGE_MAX_WIDTH,
     alignSelf: 'center',
     paddingHorizontal: 16,
     paddingTop: 10,
@@ -39,17 +42,20 @@ export const styles = StyleSheet.create({
   tabActive: { borderBottomColor: c.primary },
   tabText: { color: c.textSecondary, fontSize: fontSize.body, fontFamily: fonts.semiBold },
   tabTextActive: { color: c.text },
-  messages: { flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  messages: { flex: 1, width: '100%', maxWidth: PAGE_MAX_WIDTH, alignSelf: 'center' },
   center: { alignItems: 'center', justifyContent: 'center', padding: 24, gap: 10 },
   centerText: { textAlign: 'center' },
   content: {
     width: '100%',
-    maxWidth: 640,
+    maxWidth: PAGE_MAX_WIDTH,
     alignSelf: 'center',
     padding: 16,
     paddingBottom: 48,
     gap: 12,
   },
+  intro: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  introTexts: { flex: 1, gap: 8 },
+  bikeNumber: { color: c.text, fontFamily: fonts.displayExtraBold },
   workshop: { color: c.textSecondary, fontFamily: fonts.bold, letterSpacing: 1, fontSize: fontSize.small },
   title: { color: c.text, fontSize: 26, fontFamily: fonts.displayExtraBold },
   statusPill: {
@@ -99,6 +105,8 @@ export const styles = StyleSheet.create({
   detail: { gap: 8, borderTopWidth: 1, borderTopColor: c.border, paddingTop: 12 },
   detailHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   partImage: { width: 56, height: 56, borderRadius: 10, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: c.border },
+  photoMissing: { alignItems: 'center', justifyContent: 'center' },
+  product: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   detailTitle: { color: c.text, fontSize: fontSize.title, fontFamily: fonts.displayBold },
   task: { gap: 6, paddingVertical: 6 },
   taskHead: { flexDirection: 'row', gap: 12, alignItems: 'center' },

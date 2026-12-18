@@ -3,8 +3,9 @@ import { colors, fontSize, fonts, statusColors } from '../lib/theme';
 
 export const styles = StyleSheet.create({
   meta: {
-    color: colors.textFaint,
+    color: colors.textSecondary,
     fontSize: fontSize.small,
+    lineHeight: 18,
     fontFamily: fonts.regular,
   },
   inStock: {

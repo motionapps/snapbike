@@ -36,6 +36,7 @@ import { InspectionState } from './lib/inspection';
 import { LoadRequest } from './lib/jobSnapshot';
 import { STEP_STATUS, StepTab, stepDone } from './lib/jobSteps';
 import { OrderContext } from './lib/orderContext';
+import { PageVisibleContext } from './lib/pageVisible';
 import { pricesFor } from './lib/prices';
 import { hasSpoken, NOTHING_SPOKEN, SpokenBike, withSpoken } from './lib/spokenBike';
 import { JobRef, Page, parsePath, Router, useAppRouter } from './lib/router';
@@ -388,13 +389,17 @@ function Root({ router }: { router: Router }) {
 
           <Animated.View style={[styles.page, { opacity: pageFade }]}>
           <View style={[styles.page, tab !== 'note' && styles.pageHidden]}>
-            <CheckInScreen loadRequest={loadRequest} onRestored={() => setDraftRestored(true)} />
+            <PageVisibleContext.Provider value={tab === 'note'}>
+              <CheckInScreen loadRequest={loadRequest} onRestored={() => setDraftRestored(true)} />
+            </PageVisibleContext.Provider>
           </View>
           <View style={[styles.page, tab !== 'inspect' && styles.pageHidden]}>
             <InspectionScreen />
           </View>
           <View style={[styles.page, tab !== 'jobList' && styles.pageHidden]}>
-            <JobListScreen active={tab === 'jobList'} />
+            <PageVisibleContext.Provider value={tab === 'jobList'}>
+              <JobListScreen active={tab === 'jobList'} />
+            </PageVisibleContext.Provider>
           </View>
           <View style={[styles.page, tab !== 'messages' && styles.pageHidden]}>
             <MessagesScreen active={tab === 'messages'} version={messagesVersion} />

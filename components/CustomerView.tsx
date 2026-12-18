@@ -11,11 +11,12 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import {
   SILHOUETTE_IMAGES,
   markerPosition,
-  silhouetteVariant,
+  silhouetteType,
 } from '../lib/bikeSilhouette';
 import {
   CUSTOMER_MESSAGE_MAX,
@@ -32,11 +33,13 @@ import {
   sendCustomerResponse,
 } from '../lib/customerLink';
 import { INSPECTION_TEMPLATE, inspectionItemsForTitle } from '../lib/inspection';
+import { productImageUrl } from '../lib/productSearch';
 import { jobImageUrl } from '../lib/supabase';
 import { inspectionImageUrl, taskImageUrl } from '../lib/taskImages';
 import { statusColors } from '../lib/theme';
 import {
   CUSTOMER_STATUS_LABELS,
+  Product,
   Task,
   applyPicks,
   approvedTotal,
@@ -48,7 +51,7 @@ import {
   taskTotal,
 } from '../lib/types';
 import { useAppFonts } from '../lib/useAppFonts';
-import { c, styles } from './CustomerView.styles';
+import { PAGE_MAX_WIDTH, c, styles } from './CustomerView.styles';
 import { MessageThread } from './MessageThread';
 
 /** How often an open thread looks for new messages. */
@@ -73,8 +76,16 @@ const timeFormat = new Intl.DateTimeFormat('sv-SE', {
   minute: '2-digit',
 });
 
+/** Font size that makes "#85" about a quarter of the page wide. */
+function bikeNumberSize(bikeNumber: string, windowWidth: number): number {
+  const pageWidth = Math.min(windowWidth, PAGE_MAX_WIDTH);
+  // A bold character is about 0.65 of the font size wide.
+  return Math.round((pageWidth * 0.25) / ((bikeNumber.length + 1) * 0.65));
+}
+
 export function CustomerView({ token, preview = isPreviewLocation() }: { token: string; preview?: boolean }) {
   useAppFonts();
+  const { width: windowWidth } = useWindowDimensions();
   const [job, setJob] = useState<CustomerJob | null>(null);
   const [state, setState] = useState<'loading' | 'missing' | 'ready'>('loading');
   const [decisions, setDecisions] = useState<Record<string, Approval>>({});
@@ -135,7 +146,7 @@ export function CustomerView({ token, preview = isPreviewLocation() }: { token: 
 
   const markers = useMemo<Marker[]>(() => {
     if (!job) return [];
-    const variant = silhouetteVariant(job.bike);
+    const bikeType = silhouetteType(job.bike);
     const list: Marker[] = [];
     // Mottagning tasks carry no item ids: place them from their title.
     const receptionTasksFor = (itemId: string) =>
@@ -145,7 +156,7 @@ export function CustomerView({ token, preview = isPreviewLocation() }: { token: 
         const result = job.inspection?.[item.id];
         const reception = receptionTasksFor(item.id);
         if (result?.status !== 'issue' && reception.length === 0) continue;
-        const position = markerPosition(item.id, variant);
+        const position = markerPosition(item.id, bikeType);
         if (!position) continue;
         const tasks = [
           ...reception,
@@ -296,13 +307,25 @@ export function CustomerView({ token, preview = isPreviewLocation() }: { token: 
           </Text>
         </View>
       ) : null}
-      <Text style={styles.workshop}>{WORKSHOP_NAME}</Text>
-      <Text style={styles.title}>
-        {job.firstName ? `Hej ${job.firstName}!` : 'Hej!'}
-      </Text>
-      <View style={styles.statusPill}>
-        <View style={[styles.statusDot, { backgroundColor: statusColors[job.status] }]} />
-        <Text style={styles.statusText}>{CUSTOMER_STATUS_LABELS[job.status]}</Text>
+      <View style={styles.intro}>
+        {job.bikeNumber ? (
+          <Text
+            style={[styles.bikeNumber, { fontSize: bikeNumberSize(job.bikeNumber, windowWidth) }]}
+            numberOfLines={1}
+          >
+            #{job.bikeNumber}
+          </Text>
+        ) : null}
+        <View style={styles.introTexts}>
+          <Text style={styles.workshop}>{WORKSHOP_NAME}</Text>
+          <Text style={styles.title}>
+            {job.firstName ? `Hej ${job.firstName}!` : 'Hej!'}
+          </Text>
+          <View style={styles.statusPill}>
+            <View style={[styles.statusDot, { backgroundColor: statusColors[job.status] }]} />
+            <Text style={styles.statusText}>{CUSTOMER_STATUS_LABELS[job.status]}</Text>
+          </View>
+        </View>
       </View>
       <Text style={styles.muted}>
         {sent
@@ -331,7 +354,7 @@ export function CustomerView({ token, preview = isPreviewLocation() }: { token: 
             ) : (
               <>
                 <Image
-                  source={SILHOUETTE_IMAGES[silhouetteVariant(job.bike)]}
+                  source={SILHOUETTE_IMAGES[silhouetteType(job.bike)]}
                   style={StyleSheet.absoluteFill}
                   contentFit="contain"
                 />
@@ -508,6 +531,10 @@ function TaskRow({
   onDecide?: (taskId: string, approval: Approval) => void;
   onPickOption: (choiceId: string, productId: string) => void;
 }) {
+  const choices = (task.productChoices ?? []).filter((choice) => !needsStaffPick(choice));
+  // A picked alternative is already shown among its options below.
+  const optionIds = new Set(choices.flatMap((choice) => choice.options.map((o) => o.id)));
+  const products = task.products.filter((product) => !optionIds.has(product.id));
   return (
     <View style={styles.task}>
       <View style={styles.taskHead}>
@@ -522,41 +549,49 @@ function TaskRow({
           <Text style={styles.criticalText}>Påverkar säkerheten</Text>
         </View>
       ) : null}
-      {(task.productChoices ?? [])
-        .filter((choice) => !needsStaffPick(choice))
-        .map((choice) => (
-          <View key={choice.id} style={styles.options}>
-            <Text style={styles.muted}>Välj {choice.part.toLowerCase()}</Text>
-            {customerOptions(choice).map((product) => {
-              const picked = pickedOption(task, choice)?.id === product.id;
-              return (
-                <Pressable
-                  key={product.id}
-                  onPress={() => onPickOption(choice.id, product.id)}
-                  disabled={!!disabled}
-                  role="radio"
-                  aria-checked={picked}
-                  style={[
-                    styles.option,
-                    picked && styles.optionPicked,
-                    !!disabled && !picked && styles.choiceDisabled,
-                  ]}
-                >
-                  <Ionicons
-                    name={picked ? 'radio-button-on' : 'radio-button-off'}
-                    size={20}
-                    color={picked ? c.approve : c.textSecondary}
-                  />
-                  <Text style={styles.optionName}>
-                    {product.quantity ? `${product.quantity} st ` : ''}
-                    {product.name.trim()}
-                  </Text>
-                  <Text style={styles.optionPrice}>{optionPriceLabel(choice, product)}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        ))}
+      {products.map((product) => (
+        <View key={product.id} style={styles.product}>
+          <ProductPhoto product={product} />
+          <Text style={styles.optionName}>
+            {product.quantity ? `${product.quantity} st ` : ''}
+            {product.name.trim()}
+          </Text>
+        </View>
+      ))}
+      {choices.map((choice) => (
+        <View key={choice.id} style={styles.options}>
+          <Text style={styles.muted}>Välj {choice.part.toLowerCase()}</Text>
+          {customerOptions(choice).map((product) => {
+            const picked = pickedOption(task, choice)?.id === product.id;
+            return (
+              <Pressable
+                key={product.id}
+                onPress={() => onPickOption(choice.id, product.id)}
+                disabled={!!disabled}
+                role="radio"
+                aria-checked={picked}
+                style={[
+                  styles.option,
+                  picked && styles.optionPicked,
+                  !!disabled && !picked && styles.choiceDisabled,
+                ]}
+              >
+                <Ionicons
+                  name={picked ? 'radio-button-on' : 'radio-button-off'}
+                  size={20}
+                  color={picked ? c.approve : c.textSecondary}
+                />
+                <ProductPhoto product={product} />
+                <Text style={styles.optionName}>
+                  {product.quantity ? `${product.quantity} st ` : ''}
+                  {product.name.trim()}
+                </Text>
+                <Text style={styles.optionPrice}>{optionPriceLabel(choice, product)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
       {onDecide ? (
       <View style={styles.choiceRow}>
         <Choice
@@ -576,6 +611,28 @@ function TaskRow({
       </View>
       ) : null}
     </View>
+  );
+}
+
+/** The product's photo, or a placeholder so the names stay in line. */
+function ProductPhoto({ product }: { product: Product }) {
+  const [failed, setFailed] = useState(false);
+  const url = productImageUrl(product);
+  if (!url || failed) {
+    return (
+      <View style={[styles.partImage, styles.photoMissing]}>
+        <Ionicons name="image-outline" size={22} color={c.textSecondary} />
+      </View>
+    );
+  }
+  return (
+    <Image
+      source={url}
+      style={styles.partImage}
+      contentFit="contain"
+      accessibilityLabel={product.name}
+      onError={() => setFailed(true)}
+    />
   );
 }
 

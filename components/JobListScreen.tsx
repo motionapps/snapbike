@@ -4,6 +4,8 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { setTaskSide, taskFromPriceItem } from '../lib/prices';
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
   Pressable,
   ScrollView,
   Text,
@@ -49,6 +51,7 @@ import { TaskCardGrid } from './TaskCardGrid';
 import { styles } from './JobListScreen.styles';
 import { webScroll, webScrollContent } from '../lib/webEdge';
 import { FitPressable } from './FitPressable';
+import { WaveText } from './WaveText';
 
 const kr = (n: number) => `${n.toLocaleString('sv-SE')} kr`;
 
@@ -449,7 +452,7 @@ export function JobListScreen({ active }: { active: boolean }) {
     );
 
   // Cards go side by side on big screens.
-  const cardGrid = (items: ReactNode[]) => <TaskCardGrid gap={10}>{items}</TaskCardGrid>;
+  const cardGrid = (items: ReactNode[]) => <TaskCardGrid gap={16}>{items}</TaskCardGrid>;
 
   const statusText = jobListSend?.verbalApprovalAt
     ? `Muntligt godkänt ${timeFormat.format(new Date(jobListSend.verbalApprovalAt))}`
@@ -784,6 +787,7 @@ function TaskRow({ task }: { task: Task }) {
   );
 }
 
+/** On hover the icon flies away up to the right and the label waves; both reset on leave. */
 function PrimaryButton({
   label,
   icon,
@@ -799,14 +803,53 @@ function PrimaryButton({
   onPress: () => void;
 }) {
   const Button = fit ? FitPressable : Pressable;
+  const [hovered, setHovered] = useState(false);
+  const flying = hovered && !disabled;
+  const flight = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const animation = Animated.timing(flight, {
+      toValue: flying ? 1 : 0,
+      duration: flying ? 600 : 250,
+      easing: flying ? Easing.in(Easing.quad) : Easing.out(Easing.quad),
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [flight, flying]);
+
   return (
     <Button
+      accessibilityRole="button"
+      accessibilityLabel={label}
       onPress={onPress}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
       disabled={disabled}
       style={[styles.primary, disabled && styles.buttonDisabled]}
     >
-      <Ionicons name={icon as never} size={18} color={colors.onAccent} />
-      <Text style={styles.primaryText}>{label}</Text>
+      <Animated.View
+        style={{
+          opacity: flight.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1, 0] }),
+          transform: [
+            { translateX: flight.interpolate({ inputRange: [0, 1], outputRange: [0, 60] }) },
+            { translateY: flight.interpolate({ inputRange: [0, 1], outputRange: [0, -60] }) },
+            {
+              rotate: flight.interpolate({
+                inputRange: [0, 0.2, 1],
+                outputRange: ['0deg', '-45deg', '-45deg'],
+              }),
+            },
+          ],
+        }}
+      >
+        <Ionicons name={icon as never} size={18} color={colors.onAccent} />
+      </Animated.View>
+      {flying ? (
+        <WaveText text={label} style={styles.primaryText} restOpacity={1} />
+      ) : (
+        <Text style={styles.primaryText}>{label}</Text>
+      )}
     </Button>
   );
 }

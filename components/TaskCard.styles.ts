@@ -75,8 +75,8 @@ export const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
+    alignItems: 'flex-start',
+    gap: 16,
   },
   headerText: {
     flex: 1,
@@ -84,13 +84,16 @@ export const styles = StyleSheet.create({
   },
   title: {
     fontSize: fontSize.emphasis,
+    lineHeight: 23,
     color: colors.text,
     fontFamily: fonts.semiBold,
   },
   price: {
     fontSize: fontSize.emphasis,
+    lineHeight: 23,
     color: colors.text,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.semiBold,
+    fontVariant: ['tabular-nums'],
   },
   topRow: {
     flexDirection: 'row',
@@ -128,20 +131,20 @@ export const styles = StyleSheet.create({
     color: colors.textFaint,
     fontSize: fontSize.small, fontFamily: fonts.regular,
   },
+  // Top-aligned: the price sits on the same line as the product's name.
   productRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingLeft: 6,
+    alignItems: 'flex-start',
+    gap: 16,
   },
   productInfo: {
     flex: 1,
-    gap: 1,
   },
   productName: {
     fontSize: fontSize.body,
+    lineHeight: 21,
     fontFamily: fonts.regular,
-    color: colors.textSecondary,
+    color: colors.textSoft,
   },
   categoryRow: {
     flexDirection: 'row',
@@ -183,7 +186,8 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 8,
+    marginTop: 2,
+    paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
@@ -196,11 +200,14 @@ export const styles = StyleSheet.create({
     fontSize: fontSize.emphasis,
     color: colors.text,
     fontFamily: fonts.bold,
+    fontVariant: ['tabular-nums'],
   },
   productPrice: {
     fontSize: fontSize.body,
-    color: colors.textSecondary,
-    fontFamily: fonts.semiBold,
+    lineHeight: 21,
+    color: colors.textSoft,
+    fontFamily: fonts.regular,
+    fontVariant: ['tabular-nums'],
   },
   priceMissing: {
     borderRadius: radius.sm,
@@ -219,6 +226,7 @@ export const styles = StyleSheet.create({
     textAlign: 'right',
     paddingVertical: 4,
   },
+  // A dashed frame with a faint glow; addProductColors gives it the card's colour.
   addProduct: {
     // 16 in all with the card's 10 gap, with or without a total above.
     marginTop: 6,
@@ -226,18 +234,35 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 10,
+    paddingVertical: 9,
     borderRadius: radius.md,
     borderCurve: 'continuous',
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: colors.accentLight,
-    backgroundColor: 'rgba(96, 165, 250, 0.08)',
+  },
+  addProductIcon: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addProductIconBar: {
+    position: 'absolute',
+    width: 6,
+    height: 2,
+    borderRadius: 1,
+  },
+  addProductIconBarUpright: {
+    transform: [{ rotate: '90deg' }],
   },
   addProductText: {
-    fontSize: fontSize.body,
-    color: colors.accentLight,
-    fontFamily: fonts.semiBold,
+    fontSize: 12,
+    fontFamily: fonts.bold,
+    textTransform: 'uppercase',
+    letterSpacing: 0.7,
+    lineHeight: 16,
   },
   input: {
     fontSize: fontSize.body,
@@ -251,4 +276,11 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
+});
+
+/** "Lägg till produkt" in the same colour as the card's frame (a #RRGGBB colour). */
+export const addProductColors = (accent: string) => ({
+  borderColor: accent,
+  backgroundColor: `${accent}0F`,
+  boxShadow: `0 0 8px ${accent}33`,
 });

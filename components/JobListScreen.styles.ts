@@ -66,23 +66,25 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    padding: 14,
+    padding: 16,
   },
   sectionTitle: {
     color: colors.text,
-    fontSize: fontSize.body,
-    fontFamily: fonts.bold,
+    fontSize: fontSize.title,
+    lineHeight: 26,
+    fontFamily: fonts.displayBold,
     flex: 1,
   },
   sectionSum: {
-    fontSize: fontSize.body,
+    fontSize: fontSize.emphasis,
     color: colors.textSecondary,
     fontFamily: fonts.semiBold,
+    fontVariant: ['tabular-nums'],
   },
   sectionBody: {
-    paddingHorizontal: 10,
-    paddingBottom: 10,
-    gap: 10,
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+    gap: 16,
   },
   row: {
     flexDirection: 'row',
@@ -94,16 +96,18 @@ export const styles = StyleSheet.create({
   },
   rowText: {
     flex: 1,
-    gap: 2,
+    gap: 6,
   },
   rowTitle: {
     fontSize: fontSize.emphasis,
+    lineHeight: 23,
     color: colors.text,
     fontFamily: fonts.semiBold,
   },
   rowProduct: {
-    color: colors.textSecondary,
+    color: colors.textSoft,
     fontSize: fontSize.body,
+    lineHeight: 21,
     fontFamily: fonts.regular,
   },
   rowBadge: {
@@ -115,9 +119,11 @@ export const styles = StyleSheet.create({
     color: colors.textFaint,
   },
   rowPrice: {
-    fontSize: fontSize.body,
+    fontSize: fontSize.emphasis,
+    lineHeight: 23,
     color: colors.text,
     fontFamily: fonts.semiBold,
+    fontVariant: ['tabular-nums'],
   },
   struck: {
     textDecorationLine: 'line-through',
@@ -155,6 +161,7 @@ export const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 22,
     fontFamily: fonts.displayExtraBold,
+    fontVariant: ['tabular-nums'],
   },
   errorBox: {
     flexDirection: 'row',

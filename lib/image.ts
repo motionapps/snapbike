@@ -24,7 +24,7 @@ export async function toJpeg(
 
 /** Longest side of a saved photo, in pixels. */
 const UPLOAD_MAX_SIDE = 2048;
-const UPLOAD_QUALITY = 0.75;
+const UPLOAD_QUALITY = 0.6;
 
 /** Shrinks a photo for storage: WebP, or JPEG in browsers that can't write WebP (Safari). */
 export async function shrinkForUpload(

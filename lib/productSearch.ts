@@ -36,9 +36,12 @@ export function productFromSearch(product: SearchProduct): NewProduct {
   };
 }
 
-/** Where the product's photo is on techlara.se; undefined when the image host is known to lack one. */
+/**
+ * Where the product's photo should be on techlara.se. It may be missing there, so show a
+ * placeholder on error; hasImage isn't checked, as the server says false when its image index is down.
+ */
 export function productImageUrl(product: NewProduct): string | undefined {
-  if (product.hasImage === false || !product.supplier) return undefined;
+  if (!product.supplier) return undefined;
   return firstProductImageUrl(product.supplier, product.articleNumber, product.ean);
 }
 

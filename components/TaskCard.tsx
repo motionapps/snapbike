@@ -7,7 +7,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { colors } from '../lib/theme';
+import { categoryColor, colors } from '../lib/theme';
 import { NewProduct, Side, Task, openChoices, taskTotal } from '../lib/types';
 import { BikeData } from '../lib/bikeAnalysis';
 import { needsSide, sideLabel, standardProductsFor, taskWarnings } from '../lib/prices';
@@ -18,7 +18,7 @@ import { ProductLine } from './ProductDetail';
 import { CategoryCard } from './CategoryCard';
 import { ProductChoicePatch, ProductChoices } from './ProductChoices';
 import { ProductMeta } from './ProductMeta';
-import { styles } from './TaskCard.styles';
+import { addProductColors, styles } from './TaskCard.styles';
 
 type Props = {
   task: Task;
@@ -68,6 +68,7 @@ export function TaskCard({
 
   const rejected = task.approval === 'nekad';
   const warnings = taskWarnings(task, bike);
+  const accent = categoryColor(task.category);
 
   return (
     <CategoryCard
@@ -128,7 +129,9 @@ export function TaskCard({
       ))}
       <View style={styles.header}>
         <Text style={[styles.title, styles.headerText]}>{task.title}</Text>
-        <Text style={[styles.price, rejected && styles.priceStruck]}>{task.price} kr</Text>
+        <Text style={[styles.price, rejected && styles.priceStruck]}>
+          {task.price.toLocaleString('sv-SE')} kr
+        </Text>
       </View>
       {voiceState === 'recording' ? (
         <Text style={styles.voiceHint}>
@@ -188,7 +191,7 @@ export function TaskCard({
                 ]}
               >
                 {product.price > 0
-                    ? `${product.quantity ? `${product.quantity} × ` : ''}${product.price} kr`
+                    ? `${product.quantity ? `${product.quantity} × ` : ''}${product.price.toLocaleString('sv-SE')} kr`
                     : '– kr'}
               </Text>
             </Pressable>
@@ -207,9 +210,18 @@ export function TaskCard({
         </View>
       ) : null}
 
-      <FitPressable onPress={() => setAdding(true)} style={styles.addProduct}>
-        <Ionicons name="add-circle-outline" size={20} color={colors.accentLight} />
-        <Text style={styles.addProductText}>Lägg till produkt</Text>
+      <FitPressable onPress={() => setAdding(true)} style={[styles.addProduct, addProductColors(accent)]}>
+        <View style={[styles.addProductIcon, { borderColor: accent }]}>
+          <View style={[styles.addProductIconBar, { backgroundColor: accent }]} />
+          <View
+            style={[
+              styles.addProductIconBar,
+              styles.addProductIconBarUpright,
+              { backgroundColor: accent },
+            ]}
+          />
+        </View>
+        <Text style={[styles.addProductText, { color: accent }]}>Lägg till produkt</Text>
       </FitPressable>
       <AddProductModal
         visible={adding}

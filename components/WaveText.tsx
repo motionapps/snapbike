@@ -6,7 +6,16 @@ import { styles } from './WaveText.styles';
 const MS_PER_CHAR = 80;
 
 /** Text whose letters rise and brighten in a wave running left to right. */
-export function WaveText({ text, style }: { text: string; style?: StyleProp<TextStyle> }) {
+export function WaveText({
+  text,
+  style,
+  restOpacity = 0.4,
+}: {
+  text: string;
+  style?: StyleProp<TextStyle>;
+  /** Opacity of the letters outside the crest; 1 keeps them fully bright. */
+  restOpacity?: number;
+}) {
   const progress = useRef(new Animated.Value(0)).current;
   const chars = [...text];
   // The wave crest travels past the last letter before the loop restarts.
@@ -39,7 +48,7 @@ export function WaveText({ text, style }: { text: string; style?: StyleProp<Text
               {
                 opacity: progress.interpolate({
                   inputRange: range,
-                  outputRange: [0.4, 1, 0.4],
+                  outputRange: [restOpacity, 1, restOpacity],
                   extrapolate: 'clamp',
                 }),
                 transform: [
