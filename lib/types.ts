@@ -167,7 +167,6 @@ export type PriceItem = {
 export const JOB_STATUSES = [
   'booked',
   'cancelled',
-  'no_show',
   'checked_in',
   'received',
   'inspected',
@@ -183,12 +182,11 @@ export const JOB_STATUSES = [
 export type JobStatus = (typeof JOB_STATUSES)[number];
 
 /** Bookings that never became a job; outside the lifecycle. */
-export const CANCELLED_STATUSES: JobStatus[] = ['cancelled', 'no_show'];
+export const CANCELLED_STATUSES: JobStatus[] = ['cancelled'];
 
 export const STATUS_LABELS: Record<JobStatus, string> = {
   booked: 'Bokad',
   cancelled: 'Avbokad',
-  no_show: 'Utebliven',
   checked_in: 'Drop-in',
   received: 'Mottagen',
   inspected: 'Besiktigad',
@@ -205,7 +203,6 @@ export const STATUS_LABELS: Record<JobStatus, string> = {
 export const CUSTOMER_STATUS_LABELS: Record<JobStatus, string> = {
   booked: 'Bokad',
   cancelled: 'Avbokad',
-  no_show: 'Ej inlämnad',
   checked_in: 'Inlämnad',
   received: 'Inlämnad',
   inspected: 'Besiktigad',

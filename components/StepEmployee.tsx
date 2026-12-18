@@ -44,13 +44,15 @@ function useSetStepEmployee(tab: StepTab) {
  * Before Klar: makes sure the step has a mechanic saved on the job. An
  * employee login's own name is saved without asking; otherwise the picker
  * opens with whoever did this step on the last job pre-selected. Resolves
- * false on Avbryt, so Klar stops.
+ * false on Avbryt, so Klar stops. andInspection saves the same person as the
+ * one who inspected, without asking again.
  */
 export function useEnsureStepEmployee(tab: StepTab) {
   const { employees, pickEmployee } = useStaff();
   const current = useStepEmployeeId(tab);
   const setStepEmployee = useSetStepEmployee(tab);
-  return async (): Promise<boolean> => {
+  const setInspectionEmployee = useSetStepEmployee('inspect');
+  return async (andInspection = false): Promise<boolean> => {
     const choices = activeEmployees(employees);
     // A store without mechanics in BikeOffice can still finish steps.
     if (choices.length === 0) return true;
@@ -63,6 +65,7 @@ export function useEnsureStepEmployee(tab: StepTab) {
     }
     // Always written: a choice made before the job had its row isn't saved yet.
     await setStepEmployee(id);
+    if (andInspection) await setInspectionEmployee(id);
     return true;
   };
 }

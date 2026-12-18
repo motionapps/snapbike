@@ -37,7 +37,6 @@ export const jobDetailColors = {
 export const statusColors = {
   booked: '#6B7177',
   cancelled: '#8A4B52',
-  no_show: '#A8743A',
   checked_in: '#4FB8C4',
   received: '#4F89C4',
   inspected: '#C4A14F',

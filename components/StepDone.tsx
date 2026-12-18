@@ -85,7 +85,6 @@ export function DoneButton({
   const setStepDone = useSetStepDone(tab);
   const setInspectionDone = useSetStepDone('inspect');
   const ensureStepEmployee = useEnsureStepEmployee(tab);
-  const ensureInspectionEmployee = useEnsureStepEmployee('inspect');
   const jobId = order.bookingId;
   const warnCustomer = !done && !order.customer ? onMissingCustomer : undefined;
   // The warning also shows before the job has been saved.
@@ -104,8 +103,9 @@ export function DoneButton({
   };
 
   // The inspected status comes after received, so it finishes both steps.
+  // The same person does both, so only the check-in question is asked.
   const finishWithInspection = async () => {
-    if (!(await ensureStepEmployee()) || !(await ensureInspectionEmployee())) return;
+    if (!(await ensureStepEmployee(true))) return;
     goToJobList();
     await setInspectionDone(true);
   };
