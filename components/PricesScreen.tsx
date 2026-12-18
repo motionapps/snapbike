@@ -24,7 +24,7 @@ const standardText = (item: PriceItem) =>
       return [
         p.quantity > 1 ? `${p.quantity} st` : '',
         p.name,
-        p.price !== undefined ? `${p.price} kr` : '',
+        `${p.price} kr`,
         notes.length > 0 ? `(${notes.join(', ')})` : '',
       ]
         .filter(Boolean)

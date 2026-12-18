@@ -1,7 +1,7 @@
 # Prismodellen
 
 Beskriver hur prismodellen fungerar. Filen är för utvecklare och kodagenten och
-skickas **aldrig** till Claude API:t (regenereringen nedan läser bara `*.csv`).
+skickas **aldrig** till Claude API:t (den ligger inte i `lib/priceModelCsv.ts`).
 Uppdatera den vid varje ändring i modellen.
 
 Modellen är en kopia av `prototypes/price-model/` där den utvecklas. Den
@@ -32,11 +32,12 @@ kort och entydigt.
 - `conditions.csv` – svensk etikett per villkor (`brake_type=disc` → skivbroms).
   Cykelvillkor (`gears`, `electric`, `bike_type`) döljer rader som inte passar
   den analyserade cykeln; `item=trolley` gäller barnvagnar.
-- `standard_products.csv` – `part_id, action_id, product, quantity, price, auto,
-  conditions`.
+- `standard_products.csv` – `part_id, action_id, ean, quantity, auto, conditions`.
   Produkterna hör till del + åtgärd och gäller alla dess prisrader (även löst
-  hjul, barnvagn osv.). `price` är ett valfritt fast styckpris. `auto=true`
-  läggs alltid till (Standardslang vid Byt slang, Eker vid hjulriktning); `auto=false` föreslås bara
+  hjul, barnvagn osv.). `ean` är produktens EAN i kassan
+  (ekern saknar EAN och har kassans nummer 387); namn, pris och artikelnummer hämtas
+  därifrån vid regenereringen. Ett EAN är en bestämd storlek. `auto=true`
+  läggs alltid till (slangen vid Byt slang, ekern vid hjulriktning); `auto=false` föreslås bara
   vid behov (däcken vid Byt däck).
   `conditions` avgör vilka cyklar produkten gäller: `gears=hub`, `electric=yes`,
   `bike_type=standard|hybrid`. `|` betyder eller, `;` betyder och. Stämmer det
@@ -71,7 +72,7 @@ Sidan står inte i prislistan utan härleds från `parts.csv`:
 - **fram+bak = 2 × priset**, ett jobb. En rad med `position=both` för samma
   del, åtgärd och villkor ersätter det priset (Byt däck/Byt slang: 499).
   Den raden visas inte som egen rad.
-- Produkter med `auto=true` dubbleras för fram+bak (2 × Standardslang);
+- Produkter med `auto=true` dubbleras för fram+bak (2 × slangen);
   vid-behov-produkter gör det inte.
 - AI:n ser en rad med pris "299 (fram+bak 499)" och anger `side`. Framgår
   inte sidan utelämnar den `side`; jobbet visar då knapparna fram / bak /
@@ -82,14 +83,12 @@ Sidan står inte i prislistan utan härleds från `parts.csv`:
 
 ## Regenerera
 
-Om någon CSV ändras, regenerera `lib/priceModelCsv.ts` från projektroten:
+Om någon CSV ändras, eller om kassans namn eller priser ska uppdateras,
+regenerera `lib/priceModelCsv.ts` från projektroten:
 
 ```bash
-node -e "
-const fs = require('fs');
-const dir = 'assets/price-model/';
-const files = { parts: 'parts', actions: 'actions', prices: 'prices', standardProducts: 'standard_products', packages: 'packages', addOns: 'add_ons', conditions: 'conditions', requirements: 'requirements' };
-const body = Object.entries(files).map(([key, f]) => '  ' + key + ': \\\`' + fs.readFileSync(dir + f + '.csv', 'utf8').trim() + '\\\`,').join('\\n');
-fs.writeFileSync('lib/priceModelCsv.ts', '// Auto-generated from assets/price-model/*.csv — regenerate with the snippet in assets/price-model/README.md\\nexport const PRICE_MODEL_CSV = {\\n' + body + '\\n};\\n');
-"
+node scripts/generate-price-model.js
 ```
+
+Skriptet läser kassans export i grannrepot `nutid-external-API`
+(`output/json/con-store/cykel_o_natur_alla_artiklar.json`) och stannar om ett EAN saknas där.

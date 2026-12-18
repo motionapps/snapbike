@@ -1,5 +1,5 @@
 part_id,parent_id,name,inspection_items,bidex_codes,nicknames
-wheel,,Hjul,front:front-rim|rear:rear-rim,204060|204070|204020,align:hjuljustering|align:hjulriktning|align:centrering|align:skevt hjul|align:kast i hjul|build:hjulbygge|replace:hjulbyte|fälg
+wheel,,Hjul,front:front-rim|rear:rear-rim,204060|204070|204020,align:hjuljustering|align:hjulriktning|align:centrering|align:skevt hjul|align:eker|build:hjulbygge|replace:hjulbyte|fälg
 tire,wheel,Däck,front:front-tire|rear:rear-tire,204040,ytterdäck|cykeldäck|däckbyte
 tubeless,tire,Tubeless,,204080|204090,slanglöst|refill:tätningsvätska|refill:sealant
 tube,wheel,Slang,front:front-tire|rear:rear-tire,204050,punktering|punka|innerslang|cykelslang|slangbyte|laga däck

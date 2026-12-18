@@ -134,18 +134,20 @@ export function AddProductModal({ visible, partId, standardProducts, onClose, on
         >
           {standardProducts.map((product) => (
             <Pressable
-              key={product.name}
+              key={product.ean}
               onPress={() =>
                 addProduct({
                   name: product.name,
-                  price: product.price ?? 0,
+                  price: product.price,
+                  articleNumber: product.articleNumber,
+                  ean: product.ean,
                   quantity: product.quantity > 1 ? product.quantity : undefined,
                 })
               }
               style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
             >
               <Text style={styles.chipText}>
-                {`${product.quantity > 1 ? `${product.quantity} st ` : ''}${product.name}${product.price !== undefined ? ` · ${product.price} kr` : ''}`}
+                {`${product.quantity > 1 ? `${product.quantity} st ` : ''}${product.name} · ${product.price} kr`}
               </Text>
             </Pressable>
           ))}

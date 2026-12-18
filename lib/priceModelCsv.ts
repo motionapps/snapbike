@@ -1,7 +1,7 @@
-// Auto-generated from assets/price-model/*.csv — regenerate with the snippet in assets/price-model/README.md
+// Auto-generated from assets/price-model/*.csv and the cashier's export — run node scripts/generate-price-model.js
 export const PRICE_MODEL_CSV = {
   parts: `part_id,parent_id,name,inspection_items,bidex_codes,nicknames
-wheel,,Hjul,front:front-rim|rear:rear-rim,204060|204070|204020,align:hjuljustering|align:hjulriktning|align:centrering|align:skevt hjul|align:kast i hjul|build:hjulbygge|replace:hjulbyte|fälg
+wheel,,Hjul,front:front-rim|rear:rear-rim,204060|204070|204020,align:hjuljustering|align:hjulriktning|align:centrering|align:skevt hjul|align:eker|build:hjulbygge|replace:hjulbyte|fälg
 tire,wheel,Däck,front:front-tire|rear:rear-tire,204040,ytterdäck|cykeldäck|däckbyte
 tubeless,tire,Tubeless,,204080|204090,slanglöst|refill:tätningsvätska|refill:sealant
 tube,wheel,Slang,front:front-tire|rear:rear-tire,204050,punktering|punka|innerslang|cykelslang|slangbyte|laga däck
@@ -151,16 +151,16 @@ lock,open,,+ 100 kr per klinga,449,false
 other,repair,,gänginsats,400,false
 other,mount,,kr per min minst 20 min,25,true
 other,troubleshoot,,besiktning skadad cykel inkl. offert till försäkringsbolag,499,false`,
-  standardProducts: `part_id,action_id,product,quantity,price,auto,conditions
-tube,replace,Standardslang,1,100,true,
-wheel,align,Eker,1,33,true,
-brake_pads,replace,B05s,1,149,true,
-brake_cable,replace,Bromsvajer,1,69,true,
-chain,replace,Kedja enpetare,1,169,true,gears=hub
-chain,replace,Krans,1,99,true,gears=hub
-tire,replace,Scwalbe Maraton Plus,1,699,false,bike_type=standard|hybrid
-tire,replace,Scwalbe Maraton,1,599,false,bike_type=standard|hybrid
-tire,replace,Scwalbe Road cruiser,1,399,false,bike_type=standard|hybrid`,
+  standardProducts: `part_id,action_id,ean,quantity,auto,conditions
+tube,replace,5707965236189,1,true,
+wheel,align,387,1,true,
+brake_pads,replace,4550170241810,1,true,
+brake_cable,replace,4524667603115,1,true,
+chain,replace,4715575897660,1,true,gears=hub
+chain,replace,8717009362641,1,true,gears=hub
+tire,replace,4026495720663,1,false,bike_type=standard|hybrid
+tire,replace,4026495916288,1,false,bike_type=standard|hybrid
+tire,replace,4026495822787,1,false,bike_type=standard|hybrid`,
   packages: `package_id,name,conditions,price,covers
 basic_hub,Grundservice Fotbromsade cyklar,gears=hub,599,derailleur.adjust|brake.adjust|chain.clean_lube|hub.adjust|headset.adjust
 basic_external,Grundservice Utanpåliggande växlar,gears=external,699,derailleur.adjust|brake.adjust|chain.clean_lube|hub.adjust|headset.adjust
@@ -200,4 +200,56 @@ item=trolley,barnvagn
 item=part,lös del`,
   requirements: `part_id,action_id,requires,message
 brake,bleed,brake_system=hydraulic,Cykeln har {brake} {side}. Det går inte att lufta en {brake}. Byt till rätt typ.`,
+};
+
+/** The standard products in the cashier, by EAN. */
+export const CASHIER_PRODUCTS: Record<
+  string,
+  { name: string; price: number; articleNumber: string }
+> = {
+  "387": {
+    "name": "Ekrar vid riktning - per st",
+    "price": 33,
+    "articleNumber": "387"
+  },
+  "4715575897660": {
+    "name": "KMC Chain Z1 Wide Silver, 1/2x1/8",
+    "price": 169,
+    "articleNumber": "BZ1WNP112"
+  },
+  "4026495916288": {
+    "name": "SCHWALBE Green Marathon Non folding",
+    "price": 599,
+    "articleNumber": "11159393"
+  },
+  "4026495822787": {
+    "name": "SCHWALBE Road Cruiser Non folding tire",
+    "price": 399,
+    "articleNumber": "11101305"
+  },
+  "4026495720663": {
+    "name": "Schwalbe Marathon Plus 37-622",
+    "price": 699,
+    "articleNumber": "11100769"
+  },
+  "4550170241810": {
+    "name": "Shimano Skivbromsbelägg B05S Resin 1 par",
+    "price": 149,
+    "articleNumber": "EBPB05SRXA"
+  },
+  "8717009362641": {
+    "name": "Bakdrev Nexus 18T, 1 styck, silver",
+    "price": 99,
+    "articleNumber": "RSMGEAR18S"
+  },
+  "4524667603115": {
+    "name": "Bromsvajer MTB rostfri 100st, 1,6x2050mm",
+    "price": 69,
+    "articleNumber": "Y80098551"
+  },
+  "5707965236189": {
+    "name": "Slang Bike Attitude 700 x 35/43Dv 40mm",
+    "price": 99,
+    "articleNumber": "J170035L"
+  }
 };

@@ -128,11 +128,13 @@ export type ItemKind = (typeof ITEM_KINDS)[number];
 
 /** A product that always goes with a price row (assets/price-model/standard_products.csv). */
 export type StandardProduct = {
+  /** The name, unit price and article number are the cashier's, looked up by EAN. */
+  ean: string;
   name: string;
+  price: number;
+  articleNumber: string;
   quantity: number;
-  /** Fixed unit price; without it the stock price is used. */
-  price?: number;
-  /** Added to the job automatically (Standardslang); otherwise only when needed (Eker). */
+  /** Added to the job automatically (the tube); otherwise only when needed (the tires). */
   auto: boolean;
   /** Bike conditions, e.g. { bike_type: 'standard|hybrid' }; empty = every bike. */
   conditions: Record<string, string>;

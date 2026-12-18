@@ -1,6 +1,6 @@
 import { BikeData } from './bikeAnalysis';
 import { bikeLabel } from './bikeLabels';
-import { PRICE_MODEL_CSV } from './priceModelCsv';
+import { CASHIER_PRODUCTS, PRICE_MODEL_CSV } from './priceModelCsv';
 import { ItemKind, PriceItem, Product, Side, StandardProduct, Task, uid } from './types';
 
 // The price model lives in assets/price-model/*.csv (see README). No field is quoted.
@@ -97,9 +97,9 @@ parseCsv(PRICE_MODEL_CSV.standardProducts).forEach((row) => {
   const key = `${row.part_id}|${row.action_id}`;
   const list = STANDARD_PRODUCTS.get(key) ?? [];
   list.push({
-    name: row.product,
+    ean: row.ean,
+    ...CASHIER_PRODUCTS[row.ean],
     quantity: Number(row.quantity) || 1,
-    price: row.price ? Number(row.price) : undefined,
     auto: row.auto === 'true',
     conditions: parseConditions(row.conditions),
   });
@@ -365,7 +365,7 @@ export function priceCsvFor(items: PriceItem[]): string {
     return item.standardProducts
       .map((p) => {
         const notes = [
-          ...(p.price !== undefined ? [`fast pris ${p.price} kr`] : []),
+          `fast pris ${p.price} kr`,
           p.auto ? 'läggs till automatiskt' : 'bara vid behov',
         ];
         return `${p.quantity} st ${p.name} (${notes.join(', ')})`;
@@ -386,7 +386,9 @@ const standardProduct = (std: StandardProduct, side?: Side): Product => {
   return {
     id: uid(),
     name: std.name,
-    price: std.price ?? 0,
+    price: std.price,
+    articleNumber: std.articleNumber,
+    ean: std.ean,
     quantity: quantity > 1 ? quantity : undefined,
   };
 };
@@ -454,10 +456,11 @@ export function applyProductRules(task: Task, bike: BikeData['bike'] | null): Ta
   const standard = item.standardProducts;
   if (standard.length === 0) return base;
 
-  // Catalogue names vary ("Däck Schwalbe Marathon 42-622 svart"), so every word
-  // of the standard name must appear in the product name.
+  // By EAN (other sizes can share the name). Without one, the AI gave just the
+  // name from the price list: every word of it must appear in the product name.
   const words = (text: string) => text.toLowerCase().split(/[^a-z0-9åäö]+/).filter(Boolean);
-  const match = (name: string) => {
+  const match = ({ name, ean }: Product) => {
+    if (ean) return standard.find((p) => p.ean === ean);
     const nameWords = new Set(words(name));
     // Most specific first, so "Marathon Plus" wins over "Marathon".
     return [...standard]
@@ -465,15 +468,18 @@ export function applyProductRules(task: Task, bike: BikeData['bike'] | null): Ta
       .find((p) => words(p.name).every((w) => nameWords.has(w)));
   };
   const applyStandard = (product: Product): Product[] => {
-    const std = match(product.name);
+    const std = match(product);
     if (!std) return [product];
     // The auto ones are added below, so the AI's copy is dropped.
     if (std.auto) return [];
     return [
       {
         ...product,
+        name: std.name,
+        articleNumber: std.articleNumber,
+        ean: std.ean,
         quantity: product.quantity ?? (std.quantity > 1 ? std.quantity : undefined),
-        price: std.price ?? product.price,
+        price: std.price,
       },
     ];
   };
