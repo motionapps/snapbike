@@ -1,15 +1,17 @@
-import { CustomerSection } from './CustomerSection';
+import { View } from 'react-native';
+import { CustomerButton } from './CustomerSection';
+import { styles } from './CustomerSection.styles';
 import { Dialog } from './Dialog';
 
 type Props = {
   visible: boolean;
   onClose: () => void;
   onImportBooking: () => void;
-  onDropIn: () => void;
+  onFillIn: () => void;
 };
 
 /** Warning when Mottagning is marked Klar without a customer, with both ways to pick one. */
-export function ChooseCustomerModal({ visible, onClose, onImportBooking, onDropIn }: Props) {
+export function ChooseCustomerModal({ visible, onClose, onImportBooking, onFillIn }: Props) {
   return (
     <Dialog
       visible={visible}
@@ -18,11 +20,18 @@ export function ChooseCustomerModal({ visible, onClose, onImportBooking, onDropI
       onClose={onClose}
     >
       {(closeThen) => (
-        <CustomerSection
-          customer={null}
-          onImportBooking={() => closeThen(onImportBooking)}
-          onDropIn={() => closeThen(onDropIn)}
-        />
+        <View style={styles.buttons}>
+          <CustomerButton
+            icon="calendar-outline"
+            label="Hämta bokning"
+            onPress={() => closeThen(onImportBooking)}
+          />
+          <CustomerButton
+            icon="person-add-outline"
+            label="Fyll i kund"
+            onPress={() => closeThen(onFillIn)}
+          />
+        </View>
       )}
     </Dialog>
   );

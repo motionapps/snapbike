@@ -12,7 +12,7 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: 10,
-    paddingHorizontal: inset,
+    paddingHorizontal: inset - gutter,
     paddingBottom: 10,
   },
   title: {
@@ -42,14 +42,13 @@ export const styles = StyleSheet.create({
   },
   progressTrack: {
     height: 4,
-    marginHorizontal: gutter,
     borderRadius: 2,
     backgroundColor: colors.border,
     overflow: 'hidden',
     marginBottom: 6,
   },
   lockedBanner: {
-    marginHorizontal: inset,
+    marginHorizontal: inset - gutter,
     marginTop: 4,
     marginBottom: 6,
   },
@@ -60,7 +59,7 @@ export const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: gutter,
-    paddingTop: 8,
+    paddingTop: 16,
     gap: 22,
   },
   micCard: {

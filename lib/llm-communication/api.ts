@@ -8,7 +8,7 @@ import {
 } from '../inspection';
 import { applyProductRules, PARTS, priceCsvFor, searchPart, sideLabel } from '../prices';
 import { SERVICE_GUIDE } from '../servicePackage';
-import { BikeData } from '../bikeAnalysis';
+import { BikeData, hasFrontGears } from '../bikeAnalysis';
 import { bikeLabel } from '../bikeLabels';
 import { NOTHING_SPOKEN, SpokenBike, withSpoken } from '../spokenBike';
 import { callServiceAi } from '../bikeofficeApi';
@@ -484,11 +484,12 @@ async function runToolLoop(
 function bikeSystemText(bike: BikeData['bike'] | null, spoken: SpokenBike = NOTHING_SPOKEN): string {
   const known = bike ? withSpoken(bike, spoken) : spoken;
   const electricSystem = !bike || bike.electric ? known.electric_system : undefined;
-  if (!known.chainring_count && !known.gear_count && !known.gear_system && !electricSystem) return '';
+  const chainringCount = !bike || hasFrontGears(bike) ? known.chainring_count : undefined;
+  if (!chainringCount && !known.gear_count && !known.gear_system && !electricSystem) return '';
   return [
     'Cykelns växlar och elsystem (angivet av personalen):',
     ...(bike ? [`- Växeltyp bak: ${bikeLabel(bike.gears.back)}`] : []),
-    ...(known.chainring_count ? [`- Antal klingor fram: ${known.chainring_count}`] : []),
+    ...(chainringCount ? [`- Antal klingor fram: ${chainringCount}`] : []),
     ...(known.gear_count ? [`- Antal växlar bak: ${known.gear_count}`] : []),
     ...(known.gear_system ? [`- Växelsystem: ${bikeLabel(known.gear_system)}`] : []),
     ...(electricSystem ? [`- Elsystem: ${electricSystem}`] : []),

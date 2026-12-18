@@ -1,16 +1,17 @@
-import { createContext, useContext, useEffect, useRef } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef } from 'react';
 
-/** Set when the active tab's button is pressed again; nonce makes each press new. */
-export type ScrollToTopRequest = { tab: string; nonce: number } | null;
+/** Set when a tab opens (at once) or its button is pressed again (animated); nonce makes each one new. */
+export type ScrollToTopRequest = { tab: string; nonce: number; animated: boolean } | null;
 
 export const ScrollToTopContext = createContext<ScrollToTopRequest>(null);
 
-/** Runs `scroll` when the tab's button is pressed while the tab is already shown. */
-export function useScrollToTop(tab: string, scroll: () => void) {
+/** Runs `scroll` when the tab opens, or its button is pressed while it is already shown. */
+export function useScrollToTop(tab: string, scroll: (animated: boolean) => void) {
   const request = useContext(ScrollToTopContext);
   const scrollRef = useRef(scroll);
   scrollRef.current = scroll;
-  useEffect(() => {
-    if (request?.tab === tab) scrollRef.current();
+  // Before paint, so an opening tab never shows its old position.
+  useLayoutEffect(() => {
+    if (request?.tab === tab) scrollRef.current(request.animated);
   }, [request, tab]);
 }

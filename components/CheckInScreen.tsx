@@ -61,7 +61,6 @@ import { AddTaskModal } from './AddTaskModal';
 import { BikeDetails } from './BikeDetails';
 import { BookingPickerModal } from './BookingPickerModal';
 import { ChooseCustomerModal } from './ChooseCustomerModal';
-import { CustomerModal } from './CustomerModal';
 import { CustomerSection } from './CustomerSection';
 import { DoneButton, LockedBanner, StepLock } from './StepDone';
 import { FitPressable } from './FitPressable';
@@ -138,7 +137,8 @@ export function CheckInScreen({
   const [error, setError] = useState('');
   const [showAddTask, setShowAddTask] = useState(false);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
-  const [showDropIn, setShowDropIn] = useState(false);
+  // Bumped when another customer is put in, so the customer fields start over from it.
+  const [customerFormKey, setCustomerFormKey] = useState(0);
   const [showBookings, setShowBookings] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [showChooseCustomer, setShowChooseCustomer] = useState(false);
@@ -154,12 +154,13 @@ export function CheckInScreen({
   const skipNextSave = useRef(false);
   const saveChain = useRef<Promise<void>>(Promise.resolve());
   const scrollRef = useRef<ScrollView>(null);
-  useScrollToTop('note', () => scrollRef.current?.scrollTo({ y: 0, animated: true }));
-  // Layout y of the photo section and of the bike details card inside it.
+  useScrollToTop('note', (animated) => scrollRef.current?.scrollTo({ y: 0, animated }));
+  // Layout y of the photo section, of the bike details card inside it, and of the customer section.
   const photoSectionY = useRef(0);
   const bikeDetailsY = useRef(0);
-  // Bumped to expand Mer information and scroll its card to the top.
-  const [focusBikeNonce, setFocusBikeNonce] = useState(0);
+  const customerY = useRef(0);
+  // Set to expand that section and scroll its card to the top.
+  const [focus, setFocus] = useState<{ section: 'bike' | 'customer'; nonce: number } | null>(null);
 
   const bike = bikeAnalysis.status === 'ready' ? bikeAnalysis.bike : null;
   const snapshot: JobSnapshot = {
@@ -302,6 +303,7 @@ export function CheckInScreen({
           customer: draft.order?.customer ?? null,
           bookingId: draft.order?.bookingId ?? null,
         });
+        setCustomerFormKey((key) => key + 1);
       }
       restored.current = true;
       onRestored();
@@ -326,9 +328,8 @@ export function CheckInScreen({
     persistRemote(latest.current, remote.current);
   }, [photoUri, itemKind, bikeAnalysis, transcript, tasks, inspectionTasks, order, inspection, inspectionTranscript, comments, holdSave, phase, currentStatus]);
 
-  const saveDropIn = useCallback((customer: Customer, bikeNumber: string) => {
+  const saveCustomerForm = useCallback((customer: Customer, bikeNumber: string) => {
     setOrder((current) => ({ ...current, customer, bikeNumber }));
-    setShowDropIn(false);
   }, []);
 
   // Import a booking: its customer, its tasks (before any already noted) and,
@@ -351,6 +352,7 @@ export function CheckInScreen({
       bookingId: booking.id,
       bikeNumber: booking.bikeNumber || current.bikeNumber,
     }));
+    setCustomerFormKey((key) => key + 1);
     setTasks((current) => [...booking.tasks, ...current]);
     setInspectionTasks(booking.inspectionTasks ?? []);
     setInspection(booking.inspection ?? {});
@@ -391,6 +393,7 @@ export function CheckInScreen({
     setInspectionTranscript('');
     setComments(EMPTY_COMMENTS);
     setOrder(EMPTY_ORDER);
+    setCustomerFormKey((key) => key + 1);
     setCurrentStatus(null);
     setStepEmployees(EMPTY_STEP_EMPLOYEES);
     setError('');
@@ -404,22 +407,25 @@ export function CheckInScreen({
       importBooking(loadRequest.job);
       skipNextSave.current = true;
     }
-    if (loadRequest.focusBikeDetails) setFocusBikeNonce(loadRequest.nonce);
-    if (loadRequest.editCustomer) setShowDropIn(true);
+    if (loadRequest.focusBikeDetails) setFocus({ section: 'bike', nonce: loadRequest.nonce });
+    if (loadRequest.editCustomer) setFocus({ section: 'customer', nonce: loadRequest.nonce });
   }, [loadRequest, newOrder, importBooking]);
 
   // Wait for the tab to lay out and the card to expand before scrolling.
   useEffect(() => {
-    if (!focusBikeNonce) return;
+    if (!focus) return;
     const timer = setTimeout(() => {
       scrollRef.current?.scrollTo({
-        y: photoSectionY.current + bikeDetailsY.current,
+        y:
+          focus.section === 'bike'
+            ? photoSectionY.current + bikeDetailsY.current
+            : customerY.current,
         animated: true,
       });
-      setFocusBikeNonce(0);
+      setFocus(null);
     }, 350);
     return () => clearTimeout(timer);
-  }, [focusBikeNonce]);
+  }, [focus]);
 
   const takePhoto = useCallback(async () => {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
@@ -686,21 +692,41 @@ export function CheckInScreen({
                   onLayout={(e) => (bikeDetailsY.current = e.nativeEvent.layout.y)}
                 >
                   <BikeDetails
-                    key={photoUri ?? 'manual'}
-                    expandNonce={focusBikeNonce}
+                    key={`${customerFormKey}-${photoUri ?? 'manual'}`}
+                    expandNonce={focus?.section === 'bike' ? focus.nonce : 0}
                     state={bikeAnalysis}
                     onRetry={runBikeAnalysis}
                     onChange={(bike) => setBikeAnalysis({ status: 'ready', bike })}
                   />
                 </View>
               ) : null}
-              <CustomerSection
-                customer={order.customer}
-                onImportBooking={() => setShowBookings(true)}
-                onDropIn={() => setShowDropIn(true)}
-              />
             </View>
+          </StepLock>
 
+          {/* Outside the lock: the customer can be corrected while Mottagning is Klar. */}
+          <View
+            style={styles.customerSection}
+            onLayout={(e) => (customerY.current = e.nativeEvent.layout.y)}
+          >
+            <CustomerSection
+              key={customerFormKey}
+              customer={order.customer}
+              bikeNumber={order.bikeNumber}
+              onImportBooking={() => setShowBookings(true)}
+              onSave={saveCustomerForm}
+              expandNonce={focus?.section === 'customer' ? focus.nonce : 0}
+            />
+          </View>
+
+          {/* Written by the customer when booking: read-only. */}
+          {comments.customerComment.trim() ? (
+            <View style={styles.transcriptBox}>
+              <Text style={styles.transcriptLabel}>KUNDKOMMENTAR</Text>
+              <Text style={styles.customerComment}>{comments.customerComment}</Text>
+            </View>
+          ) : null}
+
+          <StepLock tab="note" gap={20}>
             <InspectionGuide />
 
             <MicButton
@@ -822,19 +848,12 @@ export function CheckInScreen({
         onClose={() => setShowAddTask(false)}
         onPick={pickTask}
       />
-      <CustomerModal
-        visible={showDropIn}
-        initial={order.customer}
-        initialBikeNumber={order.bikeNumber}
-        onClose={() => setShowDropIn(false)}
-        onSave={saveDropIn}
-      />
       <MessageDialog message={message} onClose={() => setMessage(null)} />
       <ChooseCustomerModal
         visible={showChooseCustomer}
         onClose={() => setShowChooseCustomer(false)}
         onImportBooking={() => setShowBookings(true)}
-        onDropIn={() => setShowDropIn(true)}
+        onFillIn={() => setFocus({ section: 'customer', nonce: Date.now() })}
       />
       <BookingPickerModal
         visible={showBookings}

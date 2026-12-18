@@ -9,7 +9,7 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: 10,
-    paddingHorizontal: inset,
+    paddingHorizontal: inset - gutter,
     paddingBottom: 10,
   },
   title: {
@@ -39,19 +39,19 @@ export const styles = StyleSheet.create({
     fontFamily: fonts.semiBold,
   },
   lockedBanner: {
-    marginHorizontal: inset,
+    marginHorizontal: inset - gutter,
     marginBottom: 8,
   },
   content: {
     paddingHorizontal: gutter,
-    paddingTop: 8,
+    paddingTop: 16,
     gap: 16,
   },
   empty: {
     fontSize: fontSize.body,
     fontFamily: fonts.regular,
     color: colors.textSecondary,
-    textAlign: 'center',
+    paddingHorizontal: inset - gutter,
     paddingVertical: 24,
   },
   section: {

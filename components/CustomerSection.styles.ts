@@ -24,34 +24,113 @@ export const styles = StyleSheet.create({
     color: colors.accentLight,
     fontFamily: fonts.semiBold,
   },
+  // Not clipped, and above what follows, so the customer suggestions float over it.
   card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+    zIndex: 1,
     backgroundColor: colors.card,
     borderRadius: radius.lg,
     borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 14,
   },
-  cardPressed: {
-    opacity: 0.6,
+  form: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 8,
+    gap: 14,
   },
-  info: {
+  // Two fields: under each other, or side by side when there is room.
+  // Above what follows, so its suggestions float over it.
+  pair: {
+    zIndex: 1,
+    gap: 14,
+  },
+  pairWide: {
+    flexDirection: 'row',
+    // Stretched, a field's wrapper loses its height and the suggestions cover the field.
+    alignItems: 'flex-start',
+  },
+  // The names also float over the phone row.
+  pairOnTop: {
+    zIndex: 2,
+  },
+  half: {
     flex: 1,
-    gap: 2,
+    minWidth: 0,
   },
-  name: {
-    fontSize: fontSize.body,
-    color: colors.text,
+  field: {
+    gap: 6,
+  },
+  label: {
+    color: colors.textFaint,
+    fontSize: fontSize.small,
+    fontFamily: fonts.semiBold,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  tagInput: {
+    width: 90,
+    textAlign: 'center',
     fontFamily: fonts.bold,
+    fontSize: fontSize.emphasis,
   },
-  meta: {
-    color: colors.textSecondary,
+  inputError: {
+    borderColor: colors.danger,
+  },
+  hint: {
+    color: colors.danger,
     fontSize: fontSize.small, fontFamily: fonts.regular,
   },
-  iconButton: {
-    padding: 4,
+  input: {
+    fontSize: fontSize.body,
+    fontFamily: fonts.regular,
+    backgroundColor: colors.bg,
+    borderRadius: radius.sm,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: colors.border,
+    color: colors.text,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+  },
+  slot: {
+    position: 'relative',
+  },
+  // SuggestInput in a column: sized by its field, not flex: 1.
+  suggestField: {
+    flex: 0,
+  },
+  // The shared dropdown, flush under the field.
+  suggestList: {
+    left: 0,
+    marginTop: 4,
+  },
+  saveButton: {
+    alignItems: 'center',
+    backgroundColor: colors.accent,
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    paddingVertical: 15,
+    marginTop: 6,
+  },
+  saveButtonWarning: {
+    backgroundColor: colors.warning,
+  },
+  warningText: {
+    color: colors.warning,
+    fontSize: fontSize.small,
+    fontFamily: fonts.semiBold,
+    textAlign: 'center',
+  },
+  saveButtonDisabled: {
+    opacity: 0.4,
+  },
+  saveText: {
+    fontSize: fontSize.body,
+    color: colors.onAccent,
+    fontFamily: fonts.bold,
   },
 });

@@ -2,27 +2,6 @@ import { StyleSheet } from 'react-native';
 import { colors, fontSize, fonts, radius } from '../lib/theme';
 
 export const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 13,
-  },
-  headerTexts: {
-    flex: 1,
-    gap: 2,
-  },
-  headerSystems: {
-    color: colors.ok,
-    fontSize: fontSize.small,
-    fontFamily: fonts.semiBold,
-  },
-  headerText: {
-    fontSize: fontSize.body,
-    color: colors.text,
-    fontFamily: fonts.semiBold,
-  },
   headerFaint: {
     fontSize: fontSize.body,
     fontFamily: fonts.regular,
@@ -37,33 +16,6 @@ export const styles = StyleSheet.create({
   },
   editButton: {
     paddingHorizontal: 4,
-  },
-  chevron: {
-    width: 18,
-    height: 18,
-  },
-  // Above what follows, so the brand suggestions float over it.
-  root: {
-    zIndex: 1,
-  },
-  body: {
-    overflow: 'hidden',
-  },
-  bodyOpen: {
-    overflow: 'visible',
-  },
-  content: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    paddingBottom: 8,
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginHorizontal: 16,
-    marginBottom: 4,
-    backgroundColor: colors.border,
   },
   grid: {
     flexDirection: 'row',
@@ -129,6 +81,22 @@ export const styles = StyleSheet.create({
     width: 'auto',
     fontSize: fontSize.small,
     lineHeight: 16,
+  },
+  // Circled in yellow. The margin takes back the circle's height, so the rows keep theirs.
+  unknownLabel: {
+    alignSelf: 'flex-start',
+    marginVertical: -4.5,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderWidth: 1.5,
+    borderColor: colors.warning,
+    borderRadius: 999,
+    color: colors.warning,
+    fontSize: fontSize.body,
+    fontFamily: fonts.semiBold,
+  },
+  unknownLabelStacked: {
+    fontSize: fontSize.small,
   },
   rowValue: {
     flex: 1,

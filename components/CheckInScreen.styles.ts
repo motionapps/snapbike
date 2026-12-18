@@ -12,6 +12,10 @@ export const styles = StyleSheet.create({
   photoSection: {
     gap: 8,
   },
+  // Above what follows, so the customer suggestions float over it.
+  customerSection: {
+    zIndex: 1,
+  },
   itemKindText: {
     color: colors.text,
     fontSize: fontSize.body,
@@ -83,6 +87,11 @@ export const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: 14,
     gap: 6,
+  },
+  customerComment: {
+    fontSize: fontSize.body,
+    fontFamily: fonts.regular,
+    color: colors.text,
   },
   transcriptHeader: {
     flexDirection: 'row',

@@ -1,10 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Animated,
-  Easing,
-  LayoutChangeEvent,
   Pressable,
   Text,
   View,
@@ -21,12 +18,17 @@ import {
   GEAR_COUNT_OPTIONS,
   GEAR_FRONT_OPTIONS,
   GEAR_SYSTEM_OPTIONS,
+  hasFrontGears,
+  isUnknownBrand,
+  YesNoField,
 } from '../lib/bikeAnalysis';
 import { BIKE_BRANDS } from '../lib/bikeBrands';
 import { bikeLabel, bikeSystemLabels } from '../lib/bikeLabels';
 import { setByHand, SpokenField } from '../lib/spokenBike';
 import { colors } from '../lib/theme';
 import { styles } from './BikeDetails.styles';
+import { Collapsible } from './Collapsible';
+import { styles as collapsibleStyles } from './Collapsible.styles';
 import {
   DropdownAnchor,
   DropdownMode,
@@ -90,6 +92,8 @@ type Field =
   | {
       label: string;
       kind: 'boolean';
+      /** Its name in bike.unsure. */
+      key: YesNoField;
       get: (bike: Bike) => boolean;
       set: (bike: Bike, value: boolean) => Bike;
     }
@@ -101,6 +105,12 @@ type Field =
       get: (bike: Bike) => string;
       set: (bike: Bike, value: string) => Bike;
     };
+
+/** The photo analysis couldn't tell. The brand is the only text field. */
+const isUnknown = (field: Field, bike: Bike) =>
+  field.kind === 'text'
+    ? isUnknownBrand(field.get(bike))
+    : field.kind === 'boolean' && !!bike.unsure?.includes(field.key);
 
 // The setters cast because each option list matches its field's union type.
 const FIELDS: Field[] = [
@@ -160,50 +170,52 @@ const FIELDS: Field[] = [
   {
     label: 'Dämpning fram',
     kind: 'boolean',
+    key: 'damper_front',
     get: (b) => b.dampers.front,
     set: (b, v) => ({ ...b, dampers: { ...b.dampers, front: v } }),
   },
   {
     label: 'Dämpning bak',
     kind: 'boolean',
+    key: 'damper_back',
     get: (b) => b.dampers.back,
     set: (b, v) => ({ ...b, dampers: { ...b.dampers, back: v } }),
   },
   {
     label: 'Elcykel',
     kind: 'boolean',
+    key: 'electric',
     get: (b) => b.electric,
     set: (b, v) => ({ ...b, electric: v }),
   },
 ];
 
 // Picked by hand or heard in a recording, never by the photo analysis; they help the AI find the right parts.
-const MANUAL_FIELDS: Field[] = [
-  {
-    label: 'Antal klingor fram',
-    kind: 'options',
-    options: CHAINRING_COUNT_OPTIONS,
-    spoken: 'chainring_count',
-    get: (b) => String(b.chainring_count ?? ''),
-    set: (b, v) => ({ ...b, chainring_count: Number(v) }),
-  },
-  {
-    label: 'Antal växlar bak',
-    kind: 'options',
-    options: GEAR_COUNT_OPTIONS,
-    spoken: 'gear_count',
-    get: (b) => String(b.gear_count ?? ''),
-    set: (b, v) => ({ ...b, gear_count: Number(v) }),
-  },
-  {
-    label: 'Växelsystem',
-    kind: 'options',
-    options: GEAR_SYSTEM_OPTIONS,
-    spoken: 'gear_system',
-    get: (b) => b.gear_system ?? '',
-    set: (b, v) => ({ ...b, gear_system: v as Bike['gear_system'] }),
-  },
-];
+const GEAR_SYSTEM_FIELD: Field = {
+  label: 'Växelsystem',
+  kind: 'options',
+  options: GEAR_SYSTEM_OPTIONS,
+  spoken: 'gear_system',
+  get: (b) => b.gear_system ?? '',
+  set: (b, v) => ({ ...b, gear_system: v as Bike['gear_system'] }),
+};
+/** Only with external gears in front. */
+const CHAINRING_COUNT_FIELD: Field = {
+  label: 'Antal klingor fram',
+  kind: 'options',
+  options: CHAINRING_COUNT_OPTIONS,
+  spoken: 'chainring_count',
+  get: (b) => String(b.chainring_count ?? ''),
+  set: (b, v) => ({ ...b, chainring_count: Number(v) }),
+};
+const GEAR_COUNT_FIELD: Field = {
+  label: 'Antal växlar bak',
+  kind: 'options',
+  options: GEAR_COUNT_OPTIONS,
+  spoken: 'gear_count',
+  get: (b) => String(b.gear_count ?? ''),
+  set: (b, v) => ({ ...b, gear_count: Number(v) }),
+};
 const ELECTRIC_SYSTEM_FIELD: Field = {
   label: 'Elsystem',
   kind: 'options',
@@ -215,28 +227,11 @@ const ELECTRIC_SYSTEM_FIELD: Field = {
 
 /** Footer under the bike photo: "Mer information" that expands to the analysis. */
 export function BikeDetails({ state, onRetry, onChange, onEdit, expandNonce }: Props) {
-  const [expanded, setExpanded] = useState(false);
-  const [contentHeight, setContentHeight] = useState(0);
-  // Fully open: stop clipping so the brand suggestions can float past the rows.
-  const [open, setOpen] = useState(false);
-  const progress = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (!expandNonce || state.status !== 'ready') return;
-    setExpanded(true);
-    Animated.timing(progress, {
-      toValue: 1,
-      duration: 280,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
-    }).start(({ finished }) => finished && setOpen(true));
-  }, [expandNonce, state.status]);
-
   if (state.status === 'idle') return null;
 
   if (state.status === 'analyzing') {
     return (
-      <View style={styles.header}>
+      <View style={collapsibleStyles.header}>
         <ActivityIndicator size="small" color={colors.accentLight} />
         <Text style={styles.headerFaint}>Analyserar cykeln…</Text>
       </View>
@@ -245,7 +240,7 @@ export function BikeDetails({ state, onRetry, onChange, onEdit, expandNonce }: P
 
   if (state.status === 'error') {
     return (
-      <Pressable onPress={onRetry} style={styles.header}>
+      <Pressable onPress={onRetry} style={collapsibleStyles.header}>
         <Ionicons name="warning-outline" size={16} color={colors.danger} />
         <Text style={styles.errorText} numberOfLines={2}>
           Kunde inte analysera bilden. {state.message} Tryck för att försöka igen.
@@ -258,73 +253,29 @@ export function BikeDetails({ state, onRetry, onChange, onEdit, expandNonce }: P
   const { bike } = state.bike;
   const systems = bikeSystemLabels({
     ...bike,
+    chainring_count: hasFrontGears(bike) ? bike.chainring_count : undefined,
     electric_system: bike.electric ? bike.electric_system : undefined,
   });
   const update = onChange ? (next: Bike) => onChange({ ...state.bike, bike: next }) : undefined;
 
-  const toggle = () => {
-    const next = !expanded;
-    setExpanded(next);
-    setOpen(false);
-    Animated.timing(progress, {
-      toValue: next ? 1 : 0,
-      duration: 280,
-      easing: Easing.out(Easing.cubic),
-      // Height can't run on the native driver.
-      useNativeDriver: false,
-    }).start(({ finished }) => finished && setOpen(next));
-  };
-
-  const onContentLayout = (event: LayoutChangeEvent) => {
-    setContentHeight(event.nativeEvent.layout.height);
-  };
-
-  const rotate = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '180deg'],
-  });
-
   return (
-    <View style={styles.root}>
-      <Pressable onPress={toggle} style={styles.header} hitSlop={4}>
-        <Ionicons name="sparkles" size={15} color={colors.accentLight} />
-        <View style={styles.headerTexts}>
-          <Text style={styles.headerText}>Information om cykeln</Text>
-          {systems.length > 0 ? (
-            <Text style={styles.headerSystems}>{systems.join(' · ')}</Text>
-          ) : null}
-        </View>
-        {onEdit ? (
+    <Collapsible
+      icon="sparkles"
+      title="Information om cykeln"
+      detail={systems.join(' · ')}
+      headerRight={
+        onEdit ? (
           <Pressable onPress={onEdit} hitSlop={8} style={styles.editButton}>
             <Ionicons name="create-outline" size={18} color={colors.textSecondary} />
           </Pressable>
-        ) : null}
-        <Animated.View style={[styles.chevron, { transform: [{ rotate }] }]}>
-          <Ionicons name="chevron-down" size={18} color={colors.textSecondary} />
-        </Animated.View>
-      </Pressable>
-
-      <Animated.View
-        style={[
-          styles.body,
-          open && styles.bodyOpen,
-          {
-            height: progress.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0, contentHeight],
-            }),
-            opacity: progress,
-          },
-        ]}
-        pointerEvents={expanded ? 'auto' : 'none'}
-      >
-        {/* Absolutely positioned so it lays out at its natural height. */}
-        <View style={styles.content} onLayout={onContentLayout}>
-          <View style={styles.divider} />
-          <BikeFieldRows bike={bike} onChange={update} />
-        </View>
-      </Animated.View>
-    </View>
+        ) : null
+      }
+      // Something staff has to fill in: start open.
+      initiallyOpen={!!onChange && FIELDS.some((field) => isUnknown(field, bike))}
+      expandNonce={expandNonce}
+    >
+      <BikeFieldRows bike={bike} onChange={update} markUnknown={!!onChange} />
+    </Collapsible>
   );
 }
 
@@ -332,6 +283,8 @@ type RowsProps = {
   bike: Bike;
   /** Omitted = read-only rows. */
   onChange?: (bike: Bike) => void;
+  /** Circles the label of a field the photo analysis couldn't fill in. */
+  markUnknown?: boolean;
 };
 
 /** Space between the columns when the rows lay out in two. */
@@ -356,7 +309,7 @@ function suggestionOptions(values: readonly string[]): DropdownOption[] {
 type Dropdown = { field: OptionsField; anchor: DropdownAnchor };
 
 /** The bike's fields as rows: brand is typed inline, options open a dropdown under the row. */
-export function BikeFieldRows({ bike, onChange }: RowsProps) {
+export function BikeFieldRows({ bike, onChange, markUnknown = false }: RowsProps) {
   const [dropdown, setDropdown] = useState<Dropdown | null>(null);
   const [width, setWidth] = useState(0);
   const readOnly = !onChange;
@@ -390,6 +343,7 @@ export function BikeFieldRows({ bike, onChange }: RowsProps) {
           onChange={onChange}
           onOpen={setDropdown}
           readOnly={readOnly}
+          markUnknown={markUnknown}
         />
       </View>
     ));
@@ -405,7 +359,12 @@ export function BikeFieldRows({ bike, onChange }: RowsProps) {
       </View>
       <Text style={styles.manualHeading}>Fylls i manuellt eller från inspelningen</Text>
       <View style={[styles.grid, { columnGap }]}>
-        {renderFields(bike.electric ? [...MANUAL_FIELDS, ELECTRIC_SYSTEM_FIELD] : MANUAL_FIELDS)}
+        {renderFields([
+          GEAR_SYSTEM_FIELD,
+          ...(hasFrontGears(bike) ? [CHAINRING_COUNT_FIELD] : []),
+          GEAR_COUNT_FIELD,
+          ...(bike.electric ? [ELECTRIC_SYSTEM_FIELD] : []),
+        ])}
       </View>
       <OptionDropdown
         anchor={dropdown?.anchor ?? null}
@@ -432,11 +391,12 @@ type FieldRowProps = {
   /** Label above the value instead of beside it. */
   stacked: boolean;
   readOnly: boolean;
+  markUnknown: boolean;
   onChange?: (bike: Bike) => void;
   onOpen: (dropdown: Dropdown) => void;
 };
 
-function FieldRow({ field, bike, divider, stacked, readOnly, onChange, onOpen }: FieldRowProps) {
+function FieldRow({ field, bike, divider, stacked, readOnly, markUnknown, onChange, onOpen }: FieldRowProps) {
   const ref = useRef<View>(null);
   const rowStyle = [styles.row, stacked && styles.rowStacked, divider && styles.rowDivider];
   const labelStyle = [styles.rowLabel, stacked && styles.rowLabelStacked];
@@ -444,11 +404,20 @@ function FieldRow({ field, bike, divider, stacked, readOnly, onChange, onOpen }:
   const textStyle = [styles.rowText, stacked && styles.rowTextStacked];
   const valueWrapStyle = [styles.rowValueWrap, stacked && styles.rowValueWrapStacked];
 
+  const labelText =
+    markUnknown && isUnknown(field, bike) ? (
+      <View style={labelStyle}>
+        <Text style={[styles.unknownLabel, stacked && styles.unknownLabelStacked]}>{field.label}</Text>
+      </View>
+    ) : (
+      <Text style={labelStyle}>{field.label}</Text>
+    );
+
   if (field.kind === 'text') {
     return (
       <View style={rowStyle}>
         <View style={textStyle}>
-          <Text style={labelStyle}>{field.label}</Text>
+          {labelText}
           <View style={valueWrapStyle}>
             {readOnly ? (
               <Text style={valueStyle}>{field.get(bike) || '–'}</Text>
@@ -471,7 +440,9 @@ function FieldRow({ field, bike, divider, stacked, readOnly, onChange, onOpen }:
   const onPress = () => {
     if (!onChange) return;
     if (field.kind === 'boolean') {
-      onChange(field.set(bike, !field.get(bike)));
+      // Tapped by staff: no longer unsure.
+      const unsure = bike.unsure?.filter((key) => key !== field.key);
+      onChange({ ...field.set(bike, !field.get(bike)), unsure });
       return;
     }
     measureAnchor(ref, (anchor) =>
@@ -499,7 +470,7 @@ function FieldRow({ field, bike, divider, stacked, readOnly, onChange, onOpen }:
       ]}
     >
       <View style={textStyle}>
-        <Text style={labelStyle}>{field.label}</Text>
+        {labelText}
         <View style={valueWrapStyle}>
           {field.kind === 'options' ? (
             <Swatch

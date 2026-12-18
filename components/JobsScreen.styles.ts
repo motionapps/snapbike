@@ -5,11 +5,16 @@ export const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
+  // In the list, whose gap adds to the last row's bottom padding.
+  header: {
+    paddingTop: 16,
+    marginBottom: -12,
+  },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: 10,
-    paddingHorizontal: inset,
+    paddingHorizontal: inset - gutter,
     paddingBottom: 14,
   },
   title: {
@@ -43,7 +48,7 @@ export const styles = StyleSheet.create({
     // On a phone the dropdown buttons go on their own row.
     flexWrap: 'wrap',
     gap: 8,
-    paddingHorizontal: inset,
+    paddingHorizontal: inset - gutter,
     paddingBottom: 10,
   },
   filterChip: {
@@ -100,7 +105,7 @@ export const styles = StyleSheet.create({
   searchRow: {
     flexDirection: 'row',
     gap: 8,
-    paddingHorizontal: inset,
+    paddingHorizontal: inset - gutter,
     paddingBottom: 14,
   },
   searchBox: {
@@ -131,7 +136,7 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
     alignItems: 'flex-start',
-    marginHorizontal: inset,
+    marginHorizontal: inset - gutter,
     marginBottom: 12,
     backgroundColor: 'rgba(196, 79, 91, 0.1)',
     borderRadius: 14,
@@ -145,11 +150,6 @@ export const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     flex: 1,
     color: colors.danger,
-  },
-  loading: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   listWrap: {
     flex: 1,

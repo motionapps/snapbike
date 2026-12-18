@@ -12,12 +12,13 @@ User-facing copy, voice prompts, and spoken keyword lists may stay in Swedish, b
 
 BikeOffice Service (formerly Snapbike) is under development and runs against the BikeOffice **staging** environment: Supabase project `cykelnatur-staging` and the backend at https://staging.api.bikeoffice.se (repo `../bikeoffice-sf-be`). It shares login and accounts with BikeOffice. Larger migrations and backend changes are fine here; there is no production data to protect.
 
-## code structure.
-All code, function names and variables should always be in english.
+# Reuse components
 
-Reuse code if possible, if an element contains roughly the same thing. Then consider creating a const of it and call in a loop or use the const as a param. If a view structure is reused in multiple views, create a component.
+Reuse existing components as far as possible instead of building one-off variants. When the same UI or behaviour is needed in more than one place, make it a shared component and use it everywhere.
 
 One component per purpose: there is no reason to have several components that do the same thing. Before creating one, look for an existing one and extend it (e.g. with a prop or mode); when two overlap, merge them and delete the extra.
+
+Floating dropdowns are one example: every floating dropdown in the app uses `components/OptionDropdown.tsx` (`OptionDropdown` for pick lists, `mode="grid"` for buttons in two columns such as the job status, `SuggestInput` for free text with suggestions). Their standard behaviour: arrow up/down moves through the list, Enter picks, Escape closes, arrow left/right still move the caret in the search/filter field, and the browser's own autocomplete is turned off so it never covers the list.
 
 ## 1. Think Before Coding
 Don't assume. Don't hide confusion. Surface tradeoffs.

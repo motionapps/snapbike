@@ -61,6 +61,8 @@ type Props = {
   onPress: () => void;
   /** Shows the Verkstadskommentar/Kundkommentar buttons; null hides them. */
   comments: JobComments | null;
+  /** False where the view itself shows the Kundkommentar. */
+  showCustomerComment: boolean;
   onOpenComment: (field: CommentField) => void;
 };
 
@@ -78,6 +80,7 @@ export function CurrentBikeBar({
   compact = false,
   onPress,
   comments,
+  showCustomerComment,
   onOpenComment,
 }: Props) {
   const name = customer ? `${customer.firstName} ${customer.lastName}`.trim() : '';
@@ -99,11 +102,13 @@ export function CurrentBikeBar({
               filled={comments.mechanicComment.trim() !== ''}
               onPress={() => onOpenComment('mechanicComment')}
             />
-            <CommentButton
-              label="Kundkommentar"
-              filled={comments.customerComment.trim() !== ''}
-              onPress={() => onOpenComment('customerComment')}
-            />
+            {showCustomerComment ? (
+              <CommentButton
+                label="Kundkommentar"
+                filled={comments.customerComment.trim() !== ''}
+                onPress={() => onOpenComment('customerComment')}
+              />
+            ) : null}
           </>
         ) : null}
         <Pressable
@@ -181,11 +186,13 @@ export function CurrentBikeBar({
             filled={comments.mechanicComment.trim() !== ''}
             onPress={() => onOpenComment('mechanicComment')}
           />
-          <CommentButton
-            label="Kundkommentar"
-            filled={comments.customerComment.trim() !== ''}
-            onPress={() => onOpenComment('customerComment')}
-          />
+          {showCustomerComment ? (
+            <CommentButton
+              label="Kundkommentar"
+              filled={comments.customerComment.trim() !== ''}
+              onPress={() => onOpenComment('customerComment')}
+            />
+          ) : null}
         </View>
       ) : null}
     </View>

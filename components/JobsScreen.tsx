@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   FlatList,
   ListRenderItemInfo,
+  Platform,
   Pressable,
   RefreshControl,
   Text,
@@ -142,7 +143,7 @@ export function JobsScreen({
   const sortButtonRef = useRef<View>(null);
   const columns = jobCardColumns(useWindowDimensions().width);
   const listRef = useRef<FlatList<Job | null>>(null);
-  useScrollToTop('jobs', () => listRef.current?.scrollToOffset({ offset: 0, animated: true }));
+  useScrollToTop('jobs', (animated) => listRef.current?.scrollToOffset({ offset: 0, animated }));
   const [query, setQuery] = useState('');
   const [tagQuery, setTagQuery] = useState('');
 
@@ -324,14 +325,10 @@ export function JobsScreen({
     );
   }, [openJobLoading, openJob?.id, openJob?.bikeNumber]);
 
-  return (
-    <View style={styles.root}>
-      <View
-        style={[
-          styles.titleRow,
-          { paddingTop: insets.top + 16 },
-        ]}
-      >
+  // Scrolls away with the cards. An element, not a component, so the search fields keep focus.
+  const header = (
+    <View style={styles.header}>
+      <View style={styles.titleRow}>
         <Text style={styles.title}>Jobb</Text>
         <Text style={styles.subtitle}>
           {jobs ? `${visible.length} st` : ''}
@@ -427,15 +424,14 @@ export function JobsScreen({
           <Text style={styles.errorText}>{error}</Text>
         </View>
       ) : null}
+    </View>
+  );
 
-      {jobs === null && !error ? (
-        <View style={styles.loading}>
-          <ActivityIndicator color={colors.accentLight} />
-        </View>
-      ) : (
-        // Wrapped: with a refreshControl, react-native-web puts the list's
-        // style on both the refresh wrapper and the list.
-        <View style={[styles.listWrap, webScroll]}>
+  return (
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      {/* Wrapped: with a refreshControl, react-native-web puts the list's
+          style on both the refresh wrapper and the list. */}
+      <View style={[styles.listWrap, webScroll]}>
         <FlatList
           ref={listRef}
           // numColumns can't change on a mounted list.
@@ -454,18 +450,23 @@ export function JobsScreen({
             />
           }
           keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
+          // On web any scroll counts as a drag, and would blur the search fields inside the list.
+          keyboardDismissMode={Platform.OS === 'web' ? 'none' : 'on-drag'}
+          ListHeaderComponent={header}
           ListEmptyComponent={
-            <View style={styles.empty}>
-              <Ionicons name="bicycle-outline" size={36} color={colors.textFaint} />
-              <Text style={styles.emptyText}>
-                {jobs?.length ? 'Inga jobb matchar' : 'Inga sparade jobb ännu'}
-              </Text>
-            </View>
+            jobs === null && !error ? (
+              <ActivityIndicator color={colors.accentLight} style={styles.empty} />
+            ) : (
+              <View style={styles.empty}>
+                <Ionicons name="bicycle-outline" size={36} color={colors.textFaint} />
+                <Text style={styles.emptyText}>
+                  {jobs?.length ? 'Inga jobb matchar' : 'Inga sparade jobb ännu'}
+                </Text>
+              </View>
+            )
           }
         />
-        </View>
-      )}
+      </View>
 
       <OptionDropdown
         anchor={statusAnchor}

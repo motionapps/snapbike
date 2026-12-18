@@ -78,8 +78,7 @@ const MIC_LABELS: Partial<Record<MicPhase, string>> = {
  * sammanfattning i botten som uppdateras löpande – tänkt att visas för
  * kunden på en telefon eller skärm medan cykeln gås igenom.
  */
-/** scrollReset: each new value scrolls back to the top (Klar on Mottagning). */
-export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
+export function InspectionScreen() {
   const insets = useSafeAreaInsets();
   const {
     tasks,
@@ -134,10 +133,9 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
   const [micError, setMicError] = useState('');
   const [creatingTasks, setCreatingTasks] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
-  useScrollToTop('inspect', () => scrollRef.current?.scrollTo({ y: 0, animated: true }));
-  useEffect(() => {
-    if (scrollReset) scrollRef.current?.scrollTo({ y: 0, animated: false });
-  }, [scrollReset]);
+  useScrollToTop('inspect', (animated) => scrollRef.current?.scrollTo({ y: 0, animated }));
+  // Bottom edge of the header; the layout positions below are measured from there.
+  const contentTop = useRef(0);
   // Bottom edge of the mic card; once scrolled past it, a thin stop bar shows.
   const micCardBottom = useRef(0);
   const [micScrolledAway, setMicScrolledAway] = useState(false);
@@ -167,7 +165,7 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
   const scrollToItem = useCallback((itemId: string) => {
     const y = sectionY.current[ITEM_SECTION[itemId]];
     if (y != null) {
-      scrollRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
+      scrollRef.current?.scrollTo({ y: Math.max(0, contentTop.current + y - 12), animated: true });
     }
   }, []);
 
@@ -404,35 +402,7 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
   }, [issues.length, inspectionTasks.length, finishInspection]);
 
   return (
-    <View style={styles.root}>
-      <View
-        style={[
-          styles.titleRow,
-          { paddingTop: insets.top + 16 },
-        ]}
-      >
-        <Text style={styles.title}>Besiktning</Text>
-        <Text style={styles.subtitle}>
-          {checkedCount}/{itemCount} punkter
-        </Text>
-        {issues.length > 0 ? (
-          <View style={styles.issueCounter}>
-            <Ionicons name="warning" size={12} color={colors.danger} />
-            <Text style={styles.issueCounterText}>{issues.length}</Text>
-          </View>
-        ) : null}
-      </View>
-
-      <View style={styles.progressTrack}>
-        <View
-          style={[
-            styles.progressFill,
-            { width: `${(checkedCount / itemCount) * 100}%` },
-          ]}
-        />
-      </View>
-      <LockedBanner tab="inspect" style={styles.lockedBanner} />
-
+    <View style={[styles.root, { paddingTop: insets.top }]}>
       {phase === 'recording' && micScrolledAway ? (
         <Pressable onPress={() => void stopRecording()} style={styles.compactMic}>
           <Ionicons name="stop" size={12} color={colors.text} />
@@ -443,7 +413,7 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
       <ScrollView style={webScroll}
         ref={scrollRef}
         onScroll={(e) => {
-          const away = e.nativeEvent.contentOffset.y > micCardBottom.current;
+          const away = e.nativeEvent.contentOffset.y > contentTop.current + micCardBottom.current;
           if (away !== micScrolledAway) setMicScrolledAway(away);
         }}
         scrollEventThrottle={32}
@@ -454,6 +424,29 @@ export function InspectionScreen({ scrollReset }: { scrollReset: number }) {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
       >
+        <View onLayout={(e) => (contentTop.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
+          <View style={styles.titleRow}>
+            <Text style={styles.title}>Besiktning</Text>
+            <Text style={styles.subtitle}>
+              {checkedCount}/{itemCount} punkter
+            </Text>
+            {issues.length > 0 ? (
+              <View style={styles.issueCounter}>
+                <Ionicons name="warning" size={12} color={colors.danger} />
+                <Text style={styles.issueCounterText}>{issues.length}</Text>
+              </View>
+            ) : null}
+          </View>
+          <View style={styles.progressTrack}>
+            <View
+              style={[
+                styles.progressFill,
+                { width: `${(checkedCount / itemCount) * 100}%` },
+              ]}
+            />
+          </View>
+          <LockedBanner tab="inspect" style={styles.lockedBanner} />
+        </View>
         <StepLock tab="inspect" gap={22}>
           <StepEmployeePicker tab="inspect" />
           <View

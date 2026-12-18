@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -91,6 +91,8 @@ function Root({ router }: { router: Router }) {
   const [tab, setTab] = useState<Page>(() => initialPage(router.path));
   useEffect(() => writeTabSession(PAGE_KEY, tab), [tab]);
   const [scrollToTop, setScrollToTop] = useState<ScrollToTopRequest>(null);
+  // Every tab opens at its top; hidden tabs would otherwise keep their position.
+  useLayoutEffect(() => setScrollToTop({ tab, nonce: Date.now(), animated: false }), [tab]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [inspectionTasks, setInspectionTasks] = useState<Task[]>([]);
   const [jobListSend, setJobListSend] = useState<JobListSendState | null>(null);
@@ -146,12 +148,7 @@ function Root({ router }: { router: Router }) {
 
   const goToJobList = useCallback(() => setTab('jobList'), []);
   const goToMessages = useCallback(() => setTab('messages'), []);
-  // Klar on Mottagning: Besiktning starts from the top.
-  const [inspectionScrollReset, setInspectionScrollReset] = useState(0);
-  const goToInspection = useCallback(() => {
-    setInspectionScrollReset((n) => n + 1);
-    setTab('inspect');
-  }, []);
+  const goToInspection = useCallback(() => setTab('inspect'), []);
 
   // The stored status is the truth: re-read it for the current job on every
   // tab switch (and on start), so a local copy can never be stale.
@@ -197,7 +194,7 @@ function Root({ router }: { router: Router }) {
     fadeInPage();
   }, [fadeInPage]);
 
-  // Tapping the job modal's header: Mottagning with the customer modal open.
+  // Tapping the job modal's header: Mottagning scrolled to the customer section.
   const editCustomer = useCallback((job: Job) => {
     setLoadRequest({ job, nonce: Date.now(), editCustomer: true });
     setTab('note');
@@ -277,6 +274,7 @@ function Root({ router }: { router: Router }) {
       compact={topNav || tab === 'settings'}
       onPress={openCurrentJob}
       comments={tab === 'note' || tab === 'inspect' || tab === 'jobList' ? comments : null}
+      showCustomerComment={tab !== 'note'}
       onOpenComment={(field) =>
         setBarNote([
           field === 'customerComment'
@@ -336,7 +334,7 @@ function Root({ router }: { router: Router }) {
                 <Pressable
                   key={item.key}
                   onPress={() => {
-                    if (isActive) setScrollToTop({ tab: item.key, nonce: Date.now() });
+                    if (isActive) setScrollToTop({ tab: item.key, nonce: Date.now(), animated: true });
                     else setTab(item.key);
                   }}
                   style={[styles.topNavItem, isActive && styles.topNavItemActive]}
@@ -380,7 +378,7 @@ function Root({ router }: { router: Router }) {
             <CheckInScreen loadRequest={loadRequest} onRestored={() => setDraftRestored(true)} />
           </View>
           <View style={[styles.page, tab !== 'inspect' && styles.pageHidden]}>
-            <InspectionScreen scrollReset={inspectionScrollReset} />
+            <InspectionScreen />
           </View>
           <View style={[styles.page, tab !== 'jobList' && styles.pageHidden]}>
             <JobListScreen active={tab === 'jobList'} />
@@ -419,7 +417,7 @@ function Root({ router }: { router: Router }) {
                 key={item.key}
                 onPress={() => {
                   // Pressing the tab already shown scrolls it to the top.
-                  if (isActive) setScrollToTop({ tab: item.key, nonce: Date.now() });
+                  if (isActive) setScrollToTop({ tab: item.key, nonce: Date.now(), animated: true });
                   else setTab(item.key);
                 }}
                 style={[styles.tabItem, item.key === 'jobs' && styles.tabItemNarrow]}

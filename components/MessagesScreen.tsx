@@ -139,7 +139,7 @@ function ConversationList({
   const [conversations, setConversations] = useState<Conversation[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<ScrollView>(null);
-  useScrollToTop('messages', () => scrollRef.current?.scrollTo({ y: 0, animated: true }));
+  useScrollToTop('messages', (animated) => scrollRef.current?.scrollTo({ y: 0, animated }));
 
   useEffect(() => {
     if (!active) return;

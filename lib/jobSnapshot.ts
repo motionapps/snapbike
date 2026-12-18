@@ -62,7 +62,7 @@ export function snapshotIsEmpty(s: JobSnapshot): boolean {
 
 /**
  * job null = start an empty job. focusBikeDetails opens and scrolls to Mer information;
- * editCustomer opens the customer modal.
+ * editCustomer does the same with the customer section.
  */
 export type LoadRequest = {
   job: Job | null;

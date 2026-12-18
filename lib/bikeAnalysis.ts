@@ -48,6 +48,9 @@ export const CHAINRING_COUNT_OPTIONS = ['1', '2', '3'] as const;
 export const GEAR_SYSTEM_OPTIONS = ['Shimano', 'Sram', 'other'] as const;
 export const ELECTRIC_SYSTEM_OPTIONS = ['Bosch', 'Ananda', 'Bafang', 'Shimano'] as const;
 
+/** The yes/no fields the photo analysis can be unsure about. */
+export type YesNoField = 'damper_front' | 'damper_back' | 'electric';
+
 export type BikeData = {
   bike: {
     brand: string;
@@ -65,6 +68,8 @@ export type BikeData = {
     };
     dampers: { front: boolean; back: boolean };
     electric: boolean;
+    /** Yes/no fields the photo didn't settle: they say no until staff has tapped them. */
+    unsure?: YesNoField[];
     /** These are unset until staff picks them or a recording mentions them. */
     /** Chainrings at the front. */
     chainring_count?: number;
@@ -78,12 +83,21 @@ export type BikeData = {
   };
 };
 
+/** The number of chainrings only matters (and shows) with external gears in front. */
+export const hasFrontGears = (bike: BikeData['bike']) => bike.gears.front === 'external';
+
+/** The photo didn't show the brand. Jobs saved earlier can hold the AI's own word for it. */
+export const isUnknownBrand = (brand: string) => /^\s*($|(unknown|okänd|n\/a)\b)/i.test(brand);
+
 const pair = (front: object, back: object) => ({
   type: 'object',
   additionalProperties: false,
   required: ['front', 'back'],
   properties: { front, back },
 });
+
+/** null = can't tell from the photo. */
+const YES_NO = { type: ['boolean', 'null'] };
 
 const BIKE_SCHEMA = {
   type: 'object',
@@ -108,20 +122,29 @@ const BIKE_SCHEMA = {
           { type: 'string', enum: BRAKE_FRONT_OPTIONS },
           { type: 'string', enum: BRAKE_BACK_OPTIONS }
         ),
-        dampers: pair({ type: 'boolean' }, { type: 'boolean' }),
-        electric: { type: 'boolean' },
+        dampers: pair(YES_NO, YES_NO),
+        electric: YES_NO,
       },
     },
   },
 };
 
 const PROMPT =
-  'Analyze this bicycle image. brand = bike brand name. color = the color that ' +
+  'Analyze this bicycle image. brand = bike brand name, an empty string if it cannot be identified. color = the color that ' +
   'covers most of the bike. color_hex = the hex value of that same paint as it looks ' +
-  'in the photo, ignoring glare, shadows and the background. dampers = suspension fork (front) / rear shock (back). ' +
+  'in the photo, ignoring glare, shadows and the background. dampers = suspension fork (front) / rear shock (back). electric = whether it is an electric bike. ' +
+  'dampers and electric: null when the photo does not show clearly enough to tell, never a guess. ' +
   'tag_number = the number (1-100) on the workshop tag, a paper or plastic label hanging on this bike. ' +
   'null if there is no such tag, it is not clearly readable, or it hangs on another bike. ' +
   'Never use numbers printed on the bike, its parts, tires, boxes or price labels.';
+
+type Answer = {
+  bike: Omit<BikeData['bike'], 'dampers' | 'electric'> & {
+    dampers: { front: boolean | null; back: boolean | null };
+    electric: boolean | null;
+  };
+  tag_number: number | null;
+};
 
 type ResponsesOutput = {
   output?: { type: string; content?: { type: string; text?: string }[] }[];
@@ -166,6 +189,18 @@ export async function analyzeBikePhoto(
   if (!text) {
     throw new Error('OpenAI kunde inte analysera bilden.');
   }
-  const { bike, tag_number: tag } = JSON.parse(text) as BikeData & { tag_number: number | null };
+  const { bike: answer, tag_number: tag } = JSON.parse(text) as Answer;
+  const { dampers, electric } = answer;
+  const unsure: YesNoField[] = [];
+  if (dampers.front === null) unsure.push('damper_front');
+  if (dampers.back === null) unsure.push('damper_back');
+  if (electric === null) unsure.push('electric');
+  const bike: BikeData['bike'] = {
+    ...answer,
+    brand: isUnknownBrand(answer.brand) ? '' : answer.brand,
+    dampers: { front: !!dampers.front, back: !!dampers.back },
+    electric: !!electric,
+    unsure,
+  };
   return { bike: { bike }, tagNumber: tag && tag >= 1 && tag <= 100 ? String(tag) : '' };
 }

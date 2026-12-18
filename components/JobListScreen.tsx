@@ -123,7 +123,7 @@ export function JobListScreen({ active }: { active: boolean }) {
   const [editing, setEditing] = useState(false);
   const editingRef = useRef(false);
   const scrollRef = useRef<ScrollView>(null);
-  useScrollToTop('jobList', () => scrollRef.current?.scrollTo({ y: 0, animated: true }));
+  useScrollToTop('jobList', (animated) => scrollRef.current?.scrollTo({ y: 0, animated }));
   editingRef.current = editing;
   // The list when "Ändra" was pressed; restored by "Avbryt".
   const backup = useRef<Task[]>([]);
@@ -457,29 +457,25 @@ export function JobListScreen({ active }: { active: boolean }) {
       : 'Inte skickad till kund';
 
   return (
-    <View style={styles.root}>
-      <View
-        style={[
-          styles.titleRow,
-          { paddingTop: insets.top + 16 },
-        ]}
-      >
-        <Text style={styles.title}>Jobblista</Text>
-        <Text style={styles.subtitle}>{statusText}</Text>
-        {locked && !stepLocked ? (
-          <Pressable onPress={startEdit} style={styles.editButton} hitSlop={8}>
-            <Ionicons name="create-outline" size={15} color={colors.text} />
-            <Text style={styles.editButtonText}>Ändra</Text>
-          </Pressable>
-        ) : null}
-      </View>
-      <LockedBanner tab="jobList" style={styles.lockedBanner} />
-
+    <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScrollView style={webScroll}
         ref={scrollRef}
         contentContainerStyle={[webScrollContent, styles.content, { paddingBottom: insets.bottom + 32 }]}
         keyboardShouldPersistTaps="handled"
       >
+        <View>
+          <View style={styles.titleRow}>
+            <Text style={styles.title}>Jobblista</Text>
+            <Text style={styles.subtitle}>{statusText}</Text>
+            {locked && !stepLocked ? (
+              <Pressable onPress={startEdit} style={styles.editButton} hitSlop={8}>
+                <Ionicons name="create-outline" size={15} color={colors.text} />
+                <Text style={styles.editButtonText}>Ändra</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          <LockedBanner tab="jobList" style={styles.lockedBanner} />
+        </View>
         <StepLock tab="jobList" gap={16}>
         <StepEmployeePicker tab="jobList" />
         {inspectionTasks.length === 0 && !receptionOnly ? (
