@@ -74,7 +74,7 @@ export const ACTION_NAMES = new Map(
 );
 
 /** "brake_type=disc" → "skivbroms". */
-export const CONDITION_LABELS = new Map(
+const CONDITION_LABELS = new Map(
   parseCsv(PRICE_MODEL_CSV.conditions).map((row) => [row.condition, row.label])
 );
 
@@ -85,13 +85,20 @@ export function topPart(partId: string): PricePart | undefined {
   return part;
 }
 
-function conditionLabels(conditions: Record<string, string>): string[] {
-  return Object.entries(conditions).map(
-    ([key, value]) => CONDITION_LABELS.get(`${key}=${value}`) ?? `${key}=${value}`
+/** { gears: 'hub|none' } → ["navväxel/oväxlad"]. */
+export function conditionLabels(conditions: Record<string, string>): string[] {
+  return Object.entries(conditions).map(([key, value]) =>
+    value
+      .split('|')
+      .map((option) => CONDITION_LABELS.get(`${key}=${option}`) ?? `${key}=${option}`)
+      .join('/')
   );
 }
 
-/** Standard products belong to part + action and apply to all its rows. */
+/** Conditions that describe the whole bike; a known bike hides rows that don't fit. */
+const BIKE_CONDITIONS = ['gears', 'electric', 'bike_type'];
+
+/** Standard products belong to part + action and apply to all its rows their conditions fit. */
 const STANDARD_PRODUCTS = new Map<string, StandardProduct[]>();
 parseCsv(PRICE_MODEL_CSV.standardProducts).forEach((row) => {
   const key = `${row.part_id}|${row.action_id}`;
@@ -155,7 +162,13 @@ const ALL_JOB_ITEMS: PriceItem[] = parseCsv(PRICE_MODEL_CSV.prices).map((row) =>
     conditions,
     label: row.label || undefined,
     hasProduct: row.has_product === 'true',
-    standardProducts: STANDARD_PRODUCTS.get(`${row.part_id}|${row.action_id}`) ?? [],
+    // Bike conditions are checked per bike (forBike), the others against the row's own.
+    standardProducts: (STANDARD_PRODUCTS.get(`${row.part_id}|${row.action_id}`) ?? []).filter(
+      (product) =>
+        Object.entries(product.conditions).every(
+          ([key, value]) => BIKE_CONDITIONS.includes(key) || conditions[key] === value
+        )
+    ),
   };
 });
 
@@ -236,9 +249,6 @@ function itemForTask(task: Pick<Task, 'title' | 'side'>): PriceItem | undefined 
 export const needsSide = (task: Pick<Task, 'title' | 'side'>) =>
   itemForTask(task)?.bothPrice !== undefined;
 
-/** Conditions that describe the whole bike; a known bike hides rows that don't fit. */
-const BIKE_CONDITIONS = ['gears', 'electric', 'bike_type'];
-
 /** bike_type values in the price model → the app's bike types. */
 const BIKE_TYPES: Record<string, BikeData['bike']['bike_type']> = {
   standard: 'city bike',
@@ -271,7 +281,7 @@ const fitsBike = (item: PriceItem, bike: BikeData['bike']): boolean =>
 function forBike(item: PriceItem, bike: BikeData['bike'] | null): PriceItem {
   const standardProducts = item.standardProducts.filter((product) =>
     Object.entries(product.conditions).every(
-      ([key, value]) => !!bike && meetsCondition(key, value, bike)
+      ([key, value]) => !BIKE_CONDITIONS.includes(key) || (!!bike && meetsCondition(key, value, bike))
     )
   );
   return { ...item, standardProducts };
@@ -295,7 +305,7 @@ export type BikeProfile = {
 
 function fitsProfile(item: PriceItem, profile: BikeProfile): boolean {
   const { gears, electric, bike_type } = item.conditions;
-  if (gears && profile.gears && gears !== profile.gears) return false;
+  if (gears && profile.gears && !gears.split('|').includes(profile.gears)) return false;
   if (electric === 'yes' && profile.electric === false) return false;
   if (bike_type && profile.bikeType && bike_type !== profile.bikeType) return false;
   return true;

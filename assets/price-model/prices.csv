@@ -18,7 +18,7 @@ hub,adjust,,,199,false
 hub,replace,,,399,true
 hub,service,position=front,,349,false
 hub,service,position=rear;gears=external,,499,false
-hub,service,position=rear;gears=hub,,499,false
+hub,service,position=rear;gears=hub|none,,499,false
 brake,adjust,,,169,false
 brake,bleed,,,399,false
 brake_pads,replace,brake_type=disc,,249,true
@@ -31,8 +31,8 @@ brake_lever,replace,,,299,true
 brake_lever,replace,brake_system=hydraulic,inkl. luftning,499,true
 chain,replace,,,449,true
 chain,replace,gears=external,,349,true
-chain,replace,gears=hub,,399,true
-chain,adjust,gears=hub,,199,false
+chain,replace,gears=hub|none,,399,true
+chain,adjust,gears=hub|none,,199,false
 chain,clean_lube,,,59,false
 cassette,replace,gears=external,,359,true
 jockey_wheels,replace,gears=external,,249,true

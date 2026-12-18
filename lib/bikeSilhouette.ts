@@ -10,9 +10,10 @@ export const SILHOUETTE_IMAGES = {
 /** Silhouette image aspect ratio (width / height). */
 export const SILHOUETTE_ASPECT = 1000 / 600;
 
-/** Hub gears get the hub silhouette; everything else (or unknown) gets the cassette. */
+/** One cog at the back (hub gears or single speed) gets the hub silhouette; everything else (or unknown) gets the cassette. */
 export function silhouetteVariant(bike: BikeData | null): SilhouetteVariant {
-  return bike?.bike.gears.back === 'hub' ? 'hub' : 'cassette';
+  const back = bike?.bike.gears.back;
+  return back === 'hub' || back === 'none' ? 'hub' : 'cassette';
 }
 
 type Point = { x: number; y: number };

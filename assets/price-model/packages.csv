@@ -1,5 +1,5 @@
 package_id,name,conditions,price,covers
-basic_hub,Grundservice Fotbromsade cyklar,gears=hub,599,derailleur.adjust|brake.adjust|chain.clean_lube|hub.adjust|headset.adjust
+basic_hub,Grundservice Fotbromsade cyklar,gears=hub|none,599,derailleur.adjust|brake.adjust|chain.clean_lube|hub.adjust|headset.adjust
 basic_external,Grundservice Utanpåliggande växlar,gears=external,699,derailleur.adjust|brake.adjust|chain.clean_lube|hub.adjust|headset.adjust
 basic_electric,Grundservice – Elcykel,electric=yes,1299,derailleur.adjust|brake.adjust|chain.clean_lube|hub.adjust|headset.adjust
 extended_racer,Utökad Grundservice för Tävlings/Träningscyklar,bike_type=racer,1199,derailleur.adjust|brake.adjust|chain.clean_lube|hub.adjust|headset.adjust

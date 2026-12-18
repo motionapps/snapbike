@@ -80,7 +80,7 @@ hub,adjust,,,199,false
 hub,replace,,,399,true
 hub,service,position=front,,349,false
 hub,service,position=rear;gears=external,,499,false
-hub,service,position=rear;gears=hub,,499,false
+hub,service,position=rear;gears=hub|none,,499,false
 brake,adjust,,,169,false
 brake,bleed,,,399,false
 brake_pads,replace,brake_type=disc,,249,true
@@ -93,8 +93,8 @@ brake_lever,replace,,,299,true
 brake_lever,replace,brake_system=hydraulic,inkl. luftning,499,true
 chain,replace,,,449,true
 chain,replace,gears=external,,349,true
-chain,replace,gears=hub,,399,true
-chain,adjust,gears=hub,,199,false
+chain,replace,gears=hub|none,,399,true
+chain,adjust,gears=hub|none,,199,false
 chain,clean_lube,,,59,false
 cassette,replace,gears=external,,359,true
 jockey_wheels,replace,gears=external,,249,true
@@ -154,15 +154,16 @@ other,troubleshoot,,besiktning skadad cykel inkl. offert till försäkringsbolag
   standardProducts: `part_id,action_id,ean,quantity,auto,conditions
 tube,replace,5707965236189,1,true,
 wheel,align,387,1,true,
-brake_pads,replace,4550170241810,1,true,
+brake_pads,replace,4550170241810,1,true,brake_type=disc
+brake_pads,replace,4524667096566,1,true,brake_type=rim
 brake_cable,replace,4524667603115,1,true,
-chain,replace,4715575897660,1,true,gears=hub
-chain,replace,8717009362641,1,true,gears=hub
+chain,replace,4715575897660,1,true,gears=hub|none
+chain,replace,8717009362641,1,true,gears=hub|none
 tire,replace,4026495720663,1,false,bike_type=standard|hybrid
 tire,replace,4026495916288,1,false,bike_type=standard|hybrid
 tire,replace,4026495822787,1,false,bike_type=standard|hybrid`,
   packages: `package_id,name,conditions,price,covers
-basic_hub,Grundservice Fotbromsade cyklar,gears=hub,599,derailleur.adjust|brake.adjust|chain.clean_lube|hub.adjust|headset.adjust
+basic_hub,Grundservice Fotbromsade cyklar,gears=hub|none,599,derailleur.adjust|brake.adjust|chain.clean_lube|hub.adjust|headset.adjust
 basic_external,Grundservice Utanpåliggande växlar,gears=external,699,derailleur.adjust|brake.adjust|chain.clean_lube|hub.adjust|headset.adjust
 basic_electric,Grundservice – Elcykel,electric=yes,1299,derailleur.adjust|brake.adjust|chain.clean_lube|hub.adjust|headset.adjust
 extended_racer,Utökad Grundservice för Tävlings/Träningscyklar,bike_type=racer,1199,derailleur.adjust|brake.adjust|chain.clean_lube|hub.adjust|headset.adjust
@@ -171,7 +172,7 @@ chain_cassette,Byte Kedja & kassett/frikrans,gears=external,599,chain.replace|ca
 drivetrain,Byte drivlina (vevparti - kedja - kassett - rulltrissor och justering),gears=external,999,crankset.replace|chain.replace|cassette.replace|jockey_wheels.replace|derailleur.adjust`,
   addOns: `add_on_id,name,conditions,price,note
 electric,Elcykel - tillägg,electric=yes,99,Grundservice på elcykel med navmotor fram/bak
-full_chain_guard,Heltäckande kedjeskydd - tillägg,gears=hub,119,Cykel med heltäckande kedjeskydd
+full_chain_guard,Heltäckande kedjeskydd - tillägg,gears=hub|none,119,Cykel med heltäckande kedjeskydd
 cargo,Lådcykeltillägg,bike_type=cargo,199,Låd-/lastcykel
 cargo_electric,Tillägg – eldrift på låd-/lastcykel,bike_type=cargo,399,Låd-/lastcykel med eldrift
 express,Expresstillägg (klart inom 1 tim),,99,Bara när personalen säger express eller klart inom en timme`,
@@ -191,6 +192,7 @@ fender_type=no_stays,utan stag
 routing=internal,intern dragning
 gears=hub,navväxel
 gears=external,utanpåliggande växlar
+gears=none,oväxlad
 electric=yes,elcykel
 bike_type=racer,racer
 bike_type=cargo,lådcykel
@@ -246,6 +248,11 @@ export const CASHIER_PRODUCTS: Record<
     "name": "Bromsvajer MTB rostfri 100st, 1,6x2050mm",
     "price": 69,
     "articleNumber": "Y80098551"
+  },
+  "4524667096566": {
+    "name": "Bromskloss LX/Deore 1 par, M70T3, med mutter",
+    "price": 89,
+    "articleNumber": "Y8BM9810A"
   },
   "5707965236189": {
     "name": "Slang Bike Attitude 700 x 35/43Dv 40mm",

@@ -1,8 +1,8 @@
-import { ADD_ONS, CONDITION_LABELS, PACKAGES } from './prices';
+import { ADD_ONS, conditionLabels, PACKAGES } from './prices';
 
 /** "gears=hub" → "navväxel", for the package and add-on lists below. */
 const whenText = (conditions: Record<string, string>) => {
-  const labels = Object.entries(conditions).map(([k, v]) => CONDITION_LABELS.get(`${k}=${v}`) ?? `${k}=${v}`);
+  const labels = conditionLabels(conditions);
   return labels.length ? ` – gäller ${labels.join(', ')}` : '';
 };
 

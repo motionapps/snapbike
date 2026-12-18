@@ -30,6 +30,7 @@ kort och entydigt.
   Jobbnamnet byggs som åtgärd + del + villkorens etiketter + `label`, t.ex.
   "Byt bromsbelägg (skivbroms)". `has_product=false` = inga produktförslag.
 - `conditions.csv` – svensk etikett per villkor (`brake_type=disc` → skivbroms).
+  `gears=hub|none` = navväxel eller oväxlad.
   Cykelvillkor (`gears`, `electric`, `bike_type`) döljer rader som inte passar
   den analyserade cykeln; `item=trolley` gäller barnvagnar.
 - `standard_products.csv` – `part_id, action_id, ean, quantity, auto, conditions`.
@@ -42,8 +43,9 @@ kort och entydigt.
   `conditions` avgör vilka cyklar produkten gäller: `gears=hub`, `electric=yes`,
   `bike_type=standard|hybrid`. `|` betyder eller, `;` betyder och. Stämmer det
   inte, eller är cykeln okänd, läggs produkten varken till eller föreslås; AI:n
-  får då söka en passande del. Bara `gears`, `electric` och `bike_type` stöds
-  (`meetsCondition` i `lib/prices.ts`); andra villkor stämmer aldrig. Cykeltyper:
+  får då söka en passande del. `gears`, `electric` och `bike_type` jämförs med
+  cykeln (`meetsCondition` i `lib/prices.ts`); andra villkor (`brake_type=rim`) med
+  prisradens eget villkor. Cykeltyper:
   `standard` = Stadscykel, `hybrid`, `racer`, `cargo`, `mtb`, `kids`.
 - `packages.csv` – servicepaket; `covers` listar `part.action` som ingår.
 - `add_ons.csv` – tillägg (Elcykel, Lådcykel, Express …).

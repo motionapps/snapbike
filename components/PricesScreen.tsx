@@ -1,21 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ReactNode, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { AddOn, CONDITION_LABELS, PRICE_FILTERS, ServicePackage } from '../lib/prices';
+import { AddOn, conditionLabels, PRICE_FILTERS, ServicePackage } from '../lib/prices';
 import { colors } from '../lib/theme';
 import { PriceItem } from '../lib/types';
 import { PriceTree, rowAction, rowDetail } from './PriceTree';
 import { styles } from './PricesScreen.styles';
 
 const conditionText = (conditions: Record<string, string>) =>
-  Object.entries(conditions)
-    .map(([key, value]) =>
-      value
-        .split('|')
-        .map((option) => CONDITION_LABELS.get(`${key}=${option}`) ?? `${key}=${option}`)
-        .join('/')
-    )
-    .join(', ');
+  conditionLabels(conditions).join(', ');
 
 const standardText = (item: PriceItem) =>
   item.standardProducts

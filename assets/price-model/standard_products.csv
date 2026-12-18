@@ -1,10 +1,11 @@
 part_id,action_id,ean,quantity,auto,conditions
 tube,replace,5707965236189,1,true,
 wheel,align,387,1,true,
-brake_pads,replace,4550170241810,1,true,
+brake_pads,replace,4550170241810,1,true,brake_type=disc
+brake_pads,replace,4524667096566,1,true,brake_type=rim
 brake_cable,replace,4524667603115,1,true,
-chain,replace,4715575897660,1,true,gears=hub
-chain,replace,8717009362641,1,true,gears=hub
+chain,replace,4715575897660,1,true,gears=hub|none
+chain,replace,8717009362641,1,true,gears=hub|none
 tire,replace,4026495720663,1,false,bike_type=standard|hybrid
 tire,replace,4026495916288,1,false,bike_type=standard|hybrid
 tire,replace,4026495822787,1,false,bike_type=standard|hybrid

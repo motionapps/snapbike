@@ -33,7 +33,7 @@ export const COMMON_COLORS = [
   'beige',
 ] as const;
 export const GEAR_FRONT_OPTIONS = ['none', 'external'] as const;
-export const GEAR_BACK_OPTIONS = ['hub', 'external'] as const;
+export const GEAR_BACK_OPTIONS = ['none', 'hub', 'external'] as const;
 export const BRAKE_FRONT_OPTIONS = [
   'mechanical disc',
   'hydraulic disc',
@@ -133,6 +133,8 @@ const PROMPT =
   'Analyze this bicycle image. brand = bike brand name, an empty string if it cannot be identified. color = the color that ' +
   'covers most of the bike. color_hex = the hex value of that same paint as it looks ' +
   'in the photo, ignoring glare, shadows and the background. dampers = suspension fork (front) / rear shock (back). electric = whether it is an electric bike. ' +
+  'gears.back: external = rear derailleur, hub = gears inside the rear hub, ' +
+  'none = single speed, only when it clearly has no shifter or gear cable. ' +
   'dampers and electric: null when the photo does not show clearly enough to tell, never a guess. ' +
   'tag_number = the number (1-100) on the workshop tag, a paper or plastic label hanging on this bike. ' +
   'null if there is no such tag, it is not clearly readable, or it hangs on another bike. ' +

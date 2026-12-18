@@ -131,10 +131,10 @@ function itemApplies(itemId: string, bike: TemplateBike): boolean {
   if (!bike) return true;
   const hubGear = bike.gears.back === 'hub';
   switch (itemId) {
-    // A hub gear has no cassette or rear derailleur.
+    // Only external gears have a cassette and rear derailleur.
     case 'drive-cassette':
     case 'drive-derailleur':
-      return !hubGear;
+      return !hubGear && bike.gears.back !== 'none';
     case 'mid-hoses':
       return bike.brakes.front === 'hydraulic disc' || bike.brakes.back === 'hydraulic disc';
     case 'mid-bartape':
