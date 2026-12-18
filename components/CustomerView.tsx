@@ -4,6 +4,7 @@ import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 're
 import {
   ActivityIndicator,
   Animated,
+  AppState,
   Linking,
   Pressable,
   ScrollView,
@@ -50,6 +51,9 @@ import { useAppFonts } from '../lib/useAppFonts';
 import { c, styles } from './CustomerView.styles';
 import { MessageThread } from './MessageThread';
 
+/** How often an open thread looks for new messages. */
+const MESSAGE_POLL_MS = 15_000;
+
 type Approval = 'godkänd' | 'nekad';
 
 type Marker = {
@@ -82,6 +86,15 @@ export function CustomerView({ token, preview = isPreviewLocation() }: { token: 
   const [message, setMessage] = useState<string | null>(null);
   const [tab, setTab] = useState<'proposal' | 'messages'>('proposal');
   const loadMessages = useCallback(() => fetchCustomerMessages(token), [token]);
+  // The customer has no login and so no live updates: the open thread asks now and then.
+  const [messagesVersion, setMessagesVersion] = useState(0);
+  useEffect(() => {
+    if (tab !== 'messages') return;
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') setMessagesVersion((v) => v + 1);
+    }, MESSAGE_POLL_MS);
+    return () => clearInterval(timer);
+  }, [tab]);
 
   const load = async () => {
     try {
@@ -262,6 +275,7 @@ export function CustomerView({ token, preview = isPreviewLocation() }: { token: 
                   : 'Det går inte att skriva här längre. Kontakta verkstaden om du har frågor.'
             }
             maxLength={CUSTOMER_MESSAGE_MAX}
+            version={messagesVersion}
             load={loadMessages}
             onSend={(body) => sendCustomerMessage(token, body)}
           />

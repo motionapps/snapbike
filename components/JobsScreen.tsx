@@ -104,7 +104,9 @@ function searchText(job: Job): string {
   const parts: string[] = [job.bookingNumber ?? ''];
   const customer = job.customer;
   if (customer) {
-    parts.push(customer.firstName, customer.lastName, customer.phone, customer.email);
+    // Also as it is written in Sweden: 070… for +4670….
+    const national = customer.phone.replace(/^\+46/, '0');
+    parts.push(customer.firstName, customer.lastName, customer.phone, national, customer.email);
   }
   const bike = job.bike?.bike;
   if (bike) {

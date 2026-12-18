@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ReactNode, useEffect, useState } from 'react';
 import { KeyboardTypeOptions, Pressable, Text, TextInput, View } from 'react-native';
+import { normalizeEmail, normalizePhone } from '../lib/contact';
 import { searchCustomers } from '../lib/supabase';
 import { colors } from '../lib/theme';
-import { Customer, EMPTY_CUSTOMER, customerHasPhone, normalizePhone } from '../lib/types';
+import { Customer, EMPTY_CUSTOMER } from '../lib/types';
 import { Collapsible } from './Collapsible';
 import { styles } from './CustomerSection.styles';
 import { FitPressable } from './FitPressable';
@@ -102,7 +103,12 @@ export function CustomerSection({
   const bikeNum = Number(bikeNumber);
   const bikeInvalid =
     bikeNumber !== '' && (bikeNum < 1 || bikeNum > 100 || !Number.isInteger(bikeNum));
-  const missingPhone = !customerHasPhone(customer);
+  const phone = normalizePhone(customer.phone);
+  const email = normalizeEmail(customer.email);
+  const missingPhone = customer.phone.trim() === '';
+  const phoneInvalid = !missingPhone && !phone;
+  const emailInvalid = customer.email.trim() !== '' && !email;
+  const invalid = bikeInvalid || phoneInvalid || emailInvalid;
   const missingTag = bikeNumber === '';
   const set = (key: keyof Customer) => (text: string) => {
     setCustomer((current) => ({ ...current, [key]: text }));
@@ -121,8 +127,8 @@ export function CustomerSection({
     const trimmed = {
       firstName: customer.firstName.trim(),
       lastName: customer.lastName.trim(),
-      phone: normalizePhone(customer.phone),
-      email: customer.email.trim(),
+      phone: phone ?? '',
+      email: email ?? '',
     };
     setCustomer(trimmed);
     onSave(trimmed, bikeNumber);
@@ -200,18 +206,22 @@ export function CustomerSection({
             <>
               <FitPressable
                 onPress={save}
-                disabled={bikeInvalid}
+                disabled={invalid}
                 style={[
                   styles.saveButton,
                   (missingPhone || missingTag) && styles.saveButtonWarning,
-                  bikeInvalid && styles.saveButtonDisabled,
+                  invalid && styles.saveButtonDisabled,
                 ]}
               >
                 <Text style={styles.saveText}>Spara kund</Text>
               </FitPressable>
               {missingPhone ? (
-                <Text style={styles.warningText}>Inget korrekt telefonnummer har angetts</Text>
+                <Text style={styles.warningText}>Inget telefonnummer har angetts</Text>
               ) : null}
+              {phoneInvalid ? (
+                <Text style={styles.hint}>Telefonnumret är inte giltigt.</Text>
+              ) : null}
+              {emailInvalid ? <Text style={styles.hint}>E-postadressen är inte giltig.</Text> : null}
               {missingTag ? (
                 <Text style={styles.warningText}>Ingen cykeltagg har angetts</Text>
               ) : null}

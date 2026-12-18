@@ -34,7 +34,9 @@ type Props = {
   maxLength?: number;
   /** The customer page's palette and width instead of the staff app's. */
   light?: boolean;
-  /** Must be stable: the thread reloads when it changes. */
+  /** Changing it reloads the thread without clearing it. */
+  version: number;
+  /** Must be stable: the thread starts over when it changes. */
   load: () => Promise<ThreadMessage[]>;
   onSend: (body: string) => Promise<ThreadMessage>;
 };
@@ -47,12 +49,14 @@ export function MessageThread({
   closedText,
   maxLength,
   light = false,
+  version,
   load,
   onSend,
 }: Props) {
   const styles = light ? lightStyles : darkStyles;
   const [messages, setMessages] = useState<ThreadMessage[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
@@ -61,24 +65,25 @@ export function MessageThread({
   const wrapRef = useRef<View>(null);
   const [keyboardOffset, setKeyboardOffset] = useState(0);
 
+  useEffect(() => setMessages(null), [load]);
+
   useEffect(() => {
     if (!active) return;
     let cancelled = false;
-    setMessages(null);
     load()
       .then((list) => {
         if (!cancelled) {
           setMessages(list);
-          setError(null);
+          setLoadError(null);
         }
       })
       .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+        if (!cancelled) setLoadError(e instanceof Error ? e.message : String(e));
       });
     return () => {
       cancelled = true;
     };
-  }, [load, active]);
+  }, [load, active, version]);
 
   const send = useCallback(async () => {
     const body = draft.trim();
@@ -86,11 +91,12 @@ export function MessageThread({
     setSending(true);
     try {
       const message = await onSend(body);
-      setMessages((current) => [...(current ?? []), message]);
+      // A reload may already have brought it in.
+      setMessages((current) => [...(current ?? []).filter((m) => m.id !== message.id), message]);
       setDraft('');
-      setError(null);
+      setSendError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setSendError(e instanceof Error ? e.message : String(e));
     } finally {
       setSending(false);
     }
@@ -115,8 +121,8 @@ export function MessageThread({
           onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
         >
           {!messages ? (
-            error ? (
-              <Text style={styles.empty}>{error}</Text>
+            loadError ? (
+              <Text style={styles.empty}>{loadError}</Text>
             ) : (
               <ActivityIndicator color={colors.textSecondary} style={styles.loader} />
             )
@@ -136,7 +142,7 @@ export function MessageThread({
             })
           )}
         </ScrollView>
-        {error && messages ? <Text style={styles.sendError}>{error}</Text> : null}
+        {sendError ? <Text style={styles.sendError}>{sendError}</Text> : null}
         {closedText ? (
           <Text style={styles.empty}>{closedText}</Text>
         ) : (

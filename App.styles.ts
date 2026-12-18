@@ -120,6 +120,26 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  unreadBadge: {
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 4,
+    backgroundColor: colors.recording,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  unreadBadgeOnIcon: {
+    position: 'absolute',
+    top: -6,
+    right: -4,
+  },
+  unreadBadgeText: {
+    color: colors.onAccent,
+    fontSize: 11,
+    lineHeight: 14,
+    fontFamily: fonts.bold,
+  },
   tabLabel: {
     color: colors.textFaint,
     fontSize: fontSize.small,

@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import { normalizePhone } from './types';
+import { normalizePhone } from './contact';
 
 /** false: messages are only saved in the thread, no SMS is sent. */
 const SEND_SMS: boolean = true;
@@ -10,6 +10,8 @@ export type Message = {
   customerId: string;
   /** The job it is about; the customer link only shows its own job's messages. */
   jobId: string | null;
+  /** When someone in the store opened it; only used for incoming messages. */
+  readAt: string | null;
   direction: 'out' | 'in';
   body: string;
 };
@@ -23,6 +25,8 @@ export type Conversation = {
   name: string;
   phone: string;
   last: Message;
+  /** The customer has written something nobody has opened. */
+  unread: boolean;
 };
 
 type MessageRow = {
@@ -30,6 +34,7 @@ type MessageRow = {
   created_at: string;
   customer_id: string;
   job_id: string | null;
+  read_at: string | null;
   direction: 'out' | 'in';
   body: string;
 };
@@ -40,6 +45,7 @@ function toMessage(row: MessageRow): Message {
     createdAt: row.created_at,
     customerId: row.customer_id,
     jobId: row.job_id,
+    readAt: row.read_at,
     direction: row.direction,
     body: row.body,
   };
@@ -62,7 +68,7 @@ export async function customerIdByPhone(phone: string): Promise<string | null> {
 export async function fetchThread(customerId: string): Promise<Message[]> {
   const { data, error } = await supabase
     .from('service_messages')
-    .select('id, created_at, customer_id, job_id, direction, body')
+    .select('id, created_at, customer_id, job_id, read_at, direction, body')
     .eq('customer_id', customerId)
     .order('created_at', { ascending: true });
   if (error) throw new Error(`Kunde inte hämta meddelanden: ${error.message}`);
@@ -73,7 +79,7 @@ export async function fetchThread(customerId: string): Promise<Message[]> {
 export async function fetchConversations(): Promise<Conversation[]> {
   const { data, error } = await supabase
     .from('service_messages')
-    .select('id, created_at, customer_id, job_id, direction, body, customer:service_customer(first_name, last_name, phone)')
+    .select('id, created_at, customer_id, job_id, read_at, direction, body, customer:service_customer(first_name, last_name, phone)')
     .order('created_at', { ascending: false })
     .limit(1000);
   if (error) throw new Error(`Kunde inte hämta meddelanden: ${error.message}`);
@@ -82,16 +88,52 @@ export async function fetchConversations(): Promise<Conversation[]> {
   };
   const seen = new Map<string, Conversation>();
   for (const row of data as unknown as Row[]) {
-    if (seen.has(row.customer_id)) continue;
+    const unread = row.direction === 'in' && !row.read_at;
+    const newer = seen.get(row.customer_id);
+    if (newer) {
+      newer.unread ||= unread;
+      continue;
+    }
     const c = row.customer;
     seen.set(row.customer_id, {
       customerId: row.customer_id,
       name: c ? `${c.first_name} ${c.last_name}`.trim() : '',
       phone: c?.phone ?? '',
       last: toMessage(row),
+      unread,
     });
   }
   return [...seen.values()];
+}
+
+/** How many customer messages nobody in the store has opened. */
+export async function fetchUnreadCount(): Promise<number> {
+  const { count, error } = await supabase
+    .from('service_messages')
+    .select('id', { count: 'exact', head: true })
+    .eq('direction', 'in')
+    .is('read_at', null);
+  if (error) throw new Error(`Kunde inte hämta olästa meddelanden: ${error.message}`);
+  return count ?? 0;
+}
+
+export async function markThreadRead(customerId: string): Promise<void> {
+  const { error } = await supabase.rpc('service_mark_messages_read', { customer: customerId });
+  if (error) throw new Error(`Kunde inte markera som läst: ${error.message}`);
+}
+
+/**
+ * Calls onChange when a message in the store is added or read, and on every
+ * (re)connect, as changes may have been missed. Returns the unsubscribe function.
+ */
+export function subscribeToMessages(onChange: () => void): () => void {
+  const channel = supabase
+    .channel('service_messages')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'service_messages' }, onChange)
+    .subscribe((status) => {
+      if (status === 'SUBSCRIBED') onChange();
+    });
+  return () => void supabase.removeChannel(channel);
 }
 
 /** Sends an outgoing message as SMS (46elks, via the send-sms edge function) and stores it. */
@@ -100,7 +142,7 @@ export async function sendMessage(customerId: string, body: string, jobId: strin
     const { data, error } = await supabase
       .from('service_messages')
       .insert({ customer_id: customerId, job_id: jobId, direction: 'out', body: body.trim() })
-      .select('id, created_at, customer_id, job_id, direction, body')
+      .select('id, created_at, customer_id, job_id, read_at, direction, body')
       .single();
     if (error) throw new Error(`Kunde inte spara meddelandet: ${error.message}`);
     return toMessage(data as MessageRow);

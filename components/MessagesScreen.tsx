@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Platform,
   Pressable,
   ScrollView,
@@ -14,6 +15,7 @@ import {
   customerIdByPhone,
   fetchConversations,
   fetchThread,
+  markThreadRead,
   sendMessage,
 } from '../lib/messages';
 import { useOrderContext } from '../lib/orderContext';
@@ -25,24 +27,30 @@ import { styles } from './MessagesScreen.styles';
 import { webScroll, webScrollContent } from '../lib/webEdge';
 
 /**
- * Meddelanden: with a current bike, the conversation with its customer;
- * without one, every conversation, latest message first.
+ * Meddelanden: with a current bike, the conversation with its customer, and
+ * back from there to every conversation; without one, the list at once.
  */
-export function MessagesScreen({ active }: { active: boolean }) {
+export function MessagesScreen({ active, version }: { active: boolean; version: number }) {
   const insets = useSafeAreaInsets();
   const { order, bikeAnalysis } = useOrderContext();
   const customer = order.customer;
   const hasCurrentBike = customer !== null || bikeAnalysis.status === 'ready';
   const activePhone = customerHasPhone(customer) ? customer!.phone : '';
 
-  // Thread opened from the overview (only used when no bike is current).
+  // Back from the current bike's conversation; the tab starts with the bike again next time.
+  const [showAll, setShowAll] = useState(false);
+  useEffect(() => {
+    if (!active) setShowAll(false);
+  }, [active]);
+
+  // Thread opened from the overview.
   const [opened, setOpened] = useState<{ customerId: string; name: string } | null>(null);
   const [activeCustomerId, setActiveCustomerId] = useState<string | null>(null);
   const [lookupDone, setLookupDone] = useState(false);
 
   useEffect(() => {
     setOpened(null);
-  }, [hasCurrentBike]);
+  }, [hasCurrentBike, showAll]);
 
   useEffect(() => {
     if (!active || !activePhone) return;
@@ -65,11 +73,19 @@ export function MessagesScreen({ active }: { active: boolean }) {
 
   const topPadding = Platform.OS === 'android' ? insets.top + 16 : insets.top + 8;
 
-  if (hasCurrentBike) {
+  if (hasCurrentBike && !showAll) {
     const name = customer ? `${customer.firstName} ${customer.lastName}`.trim() || 'Kund' : '';
     return (
       <View style={styles.root}>
         <View style={[styles.titleRow, { paddingTop: topPadding }]}>
+          <Pressable
+            onPress={() => setShowAll(true)}
+            hitSlop={10}
+            style={styles.back}
+            accessibilityLabel="Alla meddelanden"
+          >
+            <Ionicons name="chevron-back" size={24} color={colors.text} />
+          </Pressable>
           <Text style={styles.title}>Meddelanden</Text>
           <Text style={styles.subtitle} numberOfLines={1}>{name}</Text>
         </View>
@@ -82,7 +98,7 @@ export function MessagesScreen({ active }: { active: boolean }) {
         ) : !activeCustomerId ? (
           <Text style={styles.empty}>Spara kunden först för att kunna skicka meddelanden.</Text>
         ) : (
-          <Thread customerId={activeCustomerId} jobId={order.bookingId} active={active} />
+          <Thread customerId={activeCustomerId} jobId={order.bookingId} active={active} version={version} />
         )}
       </View>
     );
@@ -97,7 +113,7 @@ export function MessagesScreen({ active }: { active: boolean }) {
           </Pressable>
           <Text style={styles.title} numberOfLines={1}>{opened.name || 'Kund'}</Text>
         </View>
-        <Thread customerId={opened.customerId} active={active} />
+        <Thread customerId={opened.customerId} active={active} version={version} />
       </View>
     );
   }
@@ -109,6 +125,7 @@ export function MessagesScreen({ active }: { active: boolean }) {
       </View>
       <ConversationList
         active={active}
+        version={version}
         onOpen={(c) => setOpened({ customerId: c.customerId, name: c.name })}
         bottomInset={insets.bottom}
       />
@@ -118,10 +135,12 @@ export function MessagesScreen({ active }: { active: boolean }) {
 
 function ConversationList({
   active,
+  version,
   onOpen,
   bottomInset,
 }: {
   active: boolean;
+  version: number;
   onOpen: (conversation: Conversation) => void;
   bottomInset: number;
 }) {
@@ -146,7 +165,7 @@ function ConversationList({
     return () => {
       cancelled = true;
     };
-  }, [active]);
+  }, [active, version]);
 
   if (error && !conversations) return <Text style={styles.empty}>{error}</Text>;
   if (!conversations) return <ActivityIndicator color={colors.textSecondary} style={styles.loader} />;
@@ -163,10 +182,11 @@ function ConversationList({
       {conversations.map((c) => (
         <Pressable key={c.customerId} onPress={() => onOpen(c)} style={styles.row}>
           <View style={styles.rowHeader}>
+            {c.unread ? <View style={styles.unreadDot} accessibilityLabel="Oläst" /> : null}
             <Text style={styles.rowName} numberOfLines={1}>{c.name || c.phone || 'Kund'}</Text>
             <Text style={styles.rowTime}>{formatTime(c.last.createdAt)}</Text>
           </View>
-          <Text style={styles.rowBody} numberOfLines={2}>
+          <Text style={[styles.rowBody, c.unread && styles.rowBodyUnread]} numberOfLines={2}>
             {c.last.direction === 'out' ? 'Du: ' : ''}
             {c.last.body}
           </Text>
@@ -180,22 +200,29 @@ function Thread({
   customerId,
   jobId = null,
   active,
+  version,
 }: {
   customerId: string;
   /** The current bike's job; without one, a reply goes to the latest message's job. */
   jobId?: string | null;
   active: boolean;
+  version: number;
 }) {
   const latestJobId = useRef<string | null>(null);
   const load = useCallback(async () => {
     const messages = await fetchThread(customerId);
     latestJobId.current = messages.findLast((m) => m.jobId)?.jobId ?? null;
+    // Only when someone can see it: an open thread also reloads in the background.
+    if (AppState.currentState === 'active' && messages.some((m) => m.direction === 'in' && !m.readAt)) {
+      markThreadRead(customerId).catch((e) => console.warn(e instanceof Error ? e.message : e));
+    }
     return messages;
   }, [customerId]);
 
   return (
     <MessageThread
       active={active}
+      version={version}
       own="out"
       emptyText="Inga meddelanden med kunden än."
       load={load}

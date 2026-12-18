@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
 import { BikeData } from './bikeAnalysis';
+import { normalizeEmail, normalizePhone, toInternational } from './contact';
 import { InspectionState } from './inspection';
 import {
   Customer,
@@ -13,7 +14,6 @@ import {
   Task,
   JobStatus,
   jobTotal,
-  normalizePhone,
   JobComments,
 } from './types';
 
@@ -165,8 +165,8 @@ export async function saveCustomer(
   const row = {
     first_name: customer.firstName.trim(),
     last_name: customer.lastName.trim(),
-    phone: normalizePhone(customer.phone) || null,
-    email: customer.email.trim(),
+    phone: normalizePhone(customer.phone),
+    email: normalizeEmail(customer.email) ?? '',
   };
   const { data, error } =
     !row.phone && existingId
@@ -193,7 +193,7 @@ export async function searchCustomers(text: string): Promise<Customer[]> {
   const term = text.trim().replace(/[,()*%\\]/g, '');
   if (term.length < 2) return [];
   const pattern = `%${term}%`;
-  const phonePattern = `%${normalizePhone(term)}%`;
+  const phonePattern = `%${toInternational(term)}%`;
   const { data, error } = await supabase
     .from('service_customer')
     .select('first_name, last_name, phone, email')

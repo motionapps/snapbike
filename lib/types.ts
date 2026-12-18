@@ -1,3 +1,4 @@
+import { normalizePhone } from './contact';
 import { BikeData } from './bikeAnalysis';
 import type { StepEmployees } from './employees';
 import type { InspectionState } from './inspection';
@@ -94,17 +95,12 @@ export const EMPTY_CUSTOMER: Customer = {
   email: '',
 };
 
-/** Phone numbers are stored and matched without spaces or dashes. */
-export function normalizePhone(phone: string): string {
-  return phone.replace(/[\s-]/g, '');
-}
-
 export function customerHasName(customer: Customer | null): boolean {
   return !!customer && (customer.firstName.trim() !== '' || customer.lastName.trim() !== '');
 }
 
 export function customerHasPhone(customer: Customer | null): boolean {
-  return !!customer && normalizePhone(customer.phone) !== '';
+  return !!customer && normalizePhone(customer.phone) !== null;
 }
 
 /** Swedish warning for a customer missing name and/or phone, or null if both are set. */

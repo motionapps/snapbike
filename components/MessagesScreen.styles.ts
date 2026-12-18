@@ -54,6 +54,17 @@ export const styles = StyleSheet.create({
     alignItems: 'baseline',
     gap: 8,
   },
+  unreadDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: colors.accentLight,
+    alignSelf: 'center',
+  },
+  rowBodyUnread: {
+    color: colors.text,
+    fontFamily: fonts.semiBold,
+  },
   rowName: {
     color: colors.text,
     fontSize: fontSize.emphasis,

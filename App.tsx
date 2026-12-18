@@ -55,6 +55,7 @@ import {
   Task,
 } from './lib/types';
 import { useAppFonts } from './lib/useAppFonts';
+import { useMessageUpdates } from './lib/useMessageUpdates';
 import { useRouteSync } from './lib/useRouteSync';
 import { WEB_WIDE_MIN_WIDTH, webPage } from './lib/webEdge';
 import { styles } from './App.styles';
@@ -82,6 +83,16 @@ function initialPage(path: string): Page {
   return TABS.find((item) => item.key === saved)?.key ?? 'note';
 }
 
+/** How many customer messages nobody has opened. */
+function UnreadBadge({ count, onIcon = false }: { count: number; onIcon?: boolean }) {
+  if (count === 0) return null;
+  return (
+    <View style={[styles.unreadBadge, onIcon && styles.unreadBadgeOnIcon]}>
+      <Text style={styles.unreadBadgeText}>{count > 99 ? '99+' : count}</Text>
+    </View>
+  );
+}
+
 function Root({ router }: { router: Router }) {
   const insets = useSafeAreaInsets();
   // In a wide browser the tabs sit on top as a text nav, like BikeOffice's
@@ -90,6 +101,7 @@ function Root({ router }: { router: Router }) {
   // 'settings' is browser-only and opened from the cog, not a tab.
   const [tab, setTab] = useState<Page>(() => initialPage(router.path));
   useEffect(() => writeTabSession(PAGE_KEY, tab), [tab]);
+  const { version: messagesVersion, unread } = useMessageUpdates();
   const [scrollToTop, setScrollToTop] = useState<ScrollToTopRequest>(null);
   // Every tab opens at its top; hidden tabs would otherwise keep their position.
   useLayoutEffect(() => setScrollToTop({ tab, nonce: Date.now(), animated: false }), [tab]);
@@ -343,6 +355,7 @@ function Root({ router }: { router: Router }) {
                     {item.label}
                   </Text>
                   {done ? <Ionicons name="checkmark" size={12} color={colors.accentLight} /> : null}
+                  {item.key === 'messages' ? <UnreadBadge count={unread} /> : null}
                 </Pressable>
               );
             })}
@@ -384,7 +397,7 @@ function Root({ router }: { router: Router }) {
             <JobListScreen active={tab === 'jobList'} />
           </View>
           <View style={[styles.page, tab !== 'messages' && styles.pageHidden]}>
-            <MessagesScreen active={tab === 'messages'} />
+            <MessagesScreen active={tab === 'messages'} version={messagesVersion} />
           </View>
           <View style={[styles.page, tab !== 'jobs' && styles.pageCollapsed]}>
             <JobsScreen
@@ -433,6 +446,7 @@ function Root({ router }: { router: Router }) {
                       <Ionicons name="checkmark" size={10} color={colors.onAccent} />
                     </View>
                   ) : null}
+                  {item.key === 'messages' ? <UnreadBadge count={unread} onIcon /> : null}
                 </View>
                 <Text
                   numberOfLines={1}
