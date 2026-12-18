@@ -76,7 +76,7 @@ export function CustomerSection({
   };
 
   // The option value is the match's index, so a pick fills the whole customer.
-  // Searching by phone puts the number first and the name at the right.
+  // Searching by phone puts the number first, with the name under it.
   const matchOptions = (field: SearchField): DropdownOption[] =>
     matches.map((match, index) => {
       const name = [match.firstName, match.lastName].filter(Boolean).join(' ');
@@ -85,6 +85,7 @@ export function CustomerSection({
         value: String(index),
         label: phoneFirst ? match.phone : name || match.phone,
         detail: phoneFirst ? name : match.phone,
+        detailBelow: true,
         leading: <Ionicons name="person-outline" size={16} color={colors.textFaint} />,
       };
     });

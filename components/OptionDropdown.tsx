@@ -29,8 +29,10 @@ export type DropdownOption = {
   label: string;
   /** Shown before the label, e.g. a colour swatch. */
   leading?: ReactNode;
-  /** Secondary text at the right, e.g. a customer's phone number. */
+  /** Secondary text at the right, e.g. a job's status. */
   detail?: string;
+  /** Puts the detail under the label instead. */
+  detailBelow?: boolean;
 };
 
 /**
@@ -173,10 +175,15 @@ function DropdownRows({ options, value, highlight, onPick, pickOnPressIn }: Rows
             ]}
           >
             {option.leading}
-            <Text style={[styles.dropdownText, selected && styles.dropdownTextSelected]}>
-              {option.label}
-            </Text>
-            {option.detail ? <Text style={styles.dropdownDetail}>{option.detail}</Text> : null}
+            <View style={styles.dropdownTexts}>
+              <Text style={[styles.dropdownText, selected && styles.dropdownTextSelected]}>
+                {option.label}
+              </Text>
+              {option.detail && option.detailBelow ? (
+                <Text style={styles.dropdownDetail}>{option.detail}</Text>
+              ) : null}
+            </View>
+            {option.detail && !option.detailBelow ? <Text style={styles.dropdownDetail}>{option.detail}</Text> : null}
             {selected ? <Ionicons name="checkmark" size={20} color={colors.accentLight} /> : null}
           </Pressable>
         );

@@ -49,8 +49,10 @@ export const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.borderStrong,
   },
-  dropdownText: {
+  dropdownTexts: {
     flex: 1,
+  },
+  dropdownText: {
     color: colors.text,
     fontSize: fontSize.emphasis,
     fontFamily: fonts.regular,
