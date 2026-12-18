@@ -194,21 +194,21 @@ function Root({ router }: { router: Router }) {
   }, [pageFade]);
 
   const startCheckIn = useCallback((job: Job) => {
-    setLoadRequest({ job, nonce: Date.now() });
+    setLoadRequest({ job, nonce: Date.now(), offerBikes: true });
     setTab('note');
     fadeInPage();
   }, [fadeInPage]);
 
   // Edit button on the job's bike details: Mottagning with Mer information open.
   const editBikeDetails = useCallback((job: Job) => {
-    setLoadRequest({ job, nonce: Date.now(), focusBikeDetails: true });
+    setLoadRequest({ job, nonce: Date.now(), focusBikeDetails: true, offerBikes: true });
     setTab('note');
     fadeInPage();
   }, [fadeInPage]);
 
   // Tapping the job modal's header: Mottagning scrolled to the customer section.
   const editCustomer = useCallback((job: Job) => {
-    setLoadRequest({ job, nonce: Date.now(), editCustomer: true });
+    setLoadRequest({ job, nonce: Date.now(), editCustomer: true, offerBikes: true });
     setTab('note');
     fadeInPage();
   }, [fadeInPage]);

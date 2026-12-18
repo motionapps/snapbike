@@ -9,7 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { jobImageUrl } from '../lib/supabase';
+import { jobThumbUrl } from '../lib/supabase';
 import { colors } from '../lib/theme';
 import { bikeLabel } from '../lib/bikeLabels';
 import { bookingLabel } from '../lib/bookings';
@@ -36,7 +36,7 @@ export const JobCard = memo(function JobCard({
   onChangeStatus,
   onPress,
 }: Props) {
-  const imageUrl = jobImageUrl(job.imagePath);
+  const imageUrl = jobThumbUrl(job.imagePath);
   // No photo: the placeholder takes the bike's colour and names brand and type.
   const bike = job.bike?.bike ?? null;
   const placeholderText = bike ? textColorOnBike(bike) : colors.textFaint;

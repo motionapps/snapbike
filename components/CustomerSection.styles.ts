@@ -24,6 +24,23 @@ export const styles = StyleSheet.create({
     color: colors.accentLight,
     fontFamily: fonts.semiBold,
   },
+  historyButton: {
+    marginLeft: 8,
+    borderRadius: radius.md,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  historyButtonPressed: {
+    backgroundColor: colors.cardRaised,
+  },
+  historyText: {
+    color: colors.accentLight,
+    fontSize: fontSize.small,
+    fontFamily: fonts.semiBold,
+  },
   // Not clipped, and above what follows, so the customer suggestions float over it.
   card: {
     zIndex: 1,

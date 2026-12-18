@@ -9,8 +9,10 @@ type Props = {
   title: string;
   /** Second line in the header, e.g. a summary of the content. */
   detail?: string;
-  /** Left of the chevron. */
+  /** Left of the chevron; beside the title when that is tappable. */
   headerRight?: ReactNode;
+  /** Makes the title and detail their own button; the rest of the header still slides. */
+  onPressTitle?: () => void;
   initiallyOpen?: boolean;
   /** Changing it to a non-zero value expands the content. */
   expandNonce?: number;
@@ -23,6 +25,7 @@ export function Collapsible({
   title,
   detail,
   headerRight,
+  onPressTitle,
   initiallyOpen = false,
   expandNonce,
   children,
@@ -58,15 +61,33 @@ export function Collapsible({
     outputRange: ['0deg', '180deg'],
   });
 
+  const titleContent = (
+    <>
+      <Ionicons name={icon} size={15} color={colors.accentLight} />
+      <View style={[styles.headerTexts, onPressTitle && styles.headerTextsFitted]}>
+        <Text style={styles.headerText}>{title}</Text>
+        {detail ? <Text style={styles.headerDetail}>{detail}</Text> : null}
+      </View>
+    </>
+  );
+
   return (
     <View style={styles.root}>
       <Pressable onPress={() => slideTo(!expanded)} style={styles.header} hitSlop={4}>
-        <Ionicons name={icon} size={15} color={colors.accentLight} />
-        <View style={styles.headerTexts}>
-          <Text style={styles.headerText}>{title}</Text>
-          {detail ? <Text style={styles.headerDetail}>{detail}</Text> : null}
-        </View>
+        {onPressTitle ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onPressTitle}
+            style={({ pressed }) => [styles.titleButton, pressed && styles.titleButtonPressed]}
+            hitSlop={8}
+          >
+            {titleContent}
+          </Pressable>
+        ) : (
+          titleContent
+        )}
         {headerRight}
+        {onPressTitle ? <View style={styles.headerSpace} /> : null}
         <Animated.View style={[styles.chevron, { transform: [{ rotate }] }]}>
           <Ionicons name="chevron-down" size={18} color={colors.textSecondary} />
         </Animated.View>

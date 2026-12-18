@@ -17,7 +17,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { analyzeBikePhoto } from '../lib/bikeAnalysis';
+import { analyzeBikePhoto, BikeData } from '../lib/bikeAnalysis';
 import { EMPTY_STEP_EMPLOYEES } from '../lib/employees';
 import { toJpeg } from '../lib/image';
 import { classifyItemKind } from '../lib/itemKind';
@@ -33,6 +33,7 @@ import {
 import { analyzeTranscript, hasOpenAiKey, transcribeAudio } from '../lib/llm-communication/api';
 import { useOrderContext } from '../lib/orderContext';
 import { clearDraft, loadDraft, saveDraft } from '../lib/persist';
+import { distinctBikes, reusedBike } from '../lib/previousJobs';
 import { setTaskSide, taskFromPriceItem } from '../lib/prices';
 import { heardWords, NOTHING_SPOKEN } from '../lib/spokenBike';
 import { useSpokenBike } from '../lib/useSpokenBike';
@@ -40,7 +41,7 @@ import { useScrollToTop } from '../lib/scrollToTop';
 import { useTaskVoiceEdit } from '../lib/taskVoiceEdit';
 import { startWebSpeech, stopWebSpeech, webSpeechAvailable } from '../lib/speech';
 import { STRINGS } from '../lib/strings';
-import { jobImageUrl, saveCustomer, saveJob, uploadJobImage } from '../lib/supabase';
+import { fetchJobs, jobImageUrl, saveCustomer, saveJob, uploadJobImage } from '../lib/supabase';
 import { colors } from '../lib/theme';
 import {
   Customer,
@@ -50,6 +51,7 @@ import {
   Job,
   NewProduct,
   PriceItem,
+  SavedCustomer,
   Side,
   Task,
   approvedTotal,
@@ -62,7 +64,7 @@ import { BikeDetails } from './BikeDetails';
 import { BookingPickerModal } from './BookingPickerModal';
 import { ChooseCustomerModal } from './ChooseCustomerModal';
 import { CustomerSection } from './CustomerSection';
-import { DoneButton, LockedBanner, StepLock } from './StepDone';
+import { DoneButton, LockedBanner, StepLock, useStepLocked } from './StepDone';
 import { FitPressable } from './FitPressable';
 import { HeardBikeInfo } from './HeardBikeInfo';
 import { InspectionGuide } from './InspectionGuide';
@@ -71,6 +73,7 @@ import { MarkedText } from './MarkedText';
 import { CAMERA_DENIED, Message, MessageDialog, MIC_DENIED } from './MessageDialog';
 import { MicButton, MicPhase } from './MicButton';
 import { PhotoCard } from './PhotoCard';
+import { PreviousJobsModal } from './PreviousJobsModal';
 import type { ProductChoicePatch } from './ProductChoices';
 import { StepEmployeePicker } from './StepEmployee';
 import { TaskCard } from './TaskCard';
@@ -143,6 +146,16 @@ export function CheckInScreen({
   const [message, setMessage] = useState<Message | null>(null);
   const [showChooseCustomer, setShowChooseCustomer] = useState(false);
   const [showManualBike, setShowManualBike] = useState(false);
+  // Row id of the order's customer once known, and that customer's jobs.
+  const [customerId, setCustomerId] = useState<string | null>(null);
+  const [customerJobs, setCustomerJobs] = useState<Job[]>([]);
+  const [historyMode, setHistoryMode] = useState<'jobs' | 'bikes' | null>(null);
+  // The customer whose bikes have been offered, so it happens once per customer.
+  const bikesOfferedFor = useRef<string | null>(null);
+  // The bike came from an earlier job: a new photo must not replace its details.
+  const bikeFromHistory = useRef(false);
+  // What that job put in; while unchanged it goes away with its customer.
+  const historyBike = useRef<{ bike: BikeData; photoUri: string | null } | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const restored = useRef(false);
   // What has been stored in Supabase for the current job. Replaced (not
@@ -152,6 +165,10 @@ export function CheckInScreen({
   const lastSig = useRef('');
   // Set when a job is loaded from the Jobb tab: loading is not an edit.
   const skipNextSave = useRef(false);
+  // Signature of a booking as it was opened, with any bike filled in for it. It stays
+  // Bokad, unsaved, until something differs from this. markOpened: take it at the next change.
+  const openedSig = useRef<string | null>(null);
+  const markOpened = useRef(false);
   const saveChain = useRef<Promise<void>>(Promise.resolve());
   const scrollRef = useRef<ScrollView>(null);
   useScrollToTop('note', (animated) => scrollRef.current?.scrollTo({ y: 0, animated }));
@@ -163,6 +180,8 @@ export function CheckInScreen({
   const [focus, setFocus] = useState<{ section: 'bike' | 'customer'; nonce: number } | null>(null);
 
   const bike = bikeAnalysis.status === 'ready' ? bikeAnalysis.bike : null;
+  const locked = useStepLocked('note');
+  const previousJobs = customerJobs.filter((job) => job.id !== order.bookingId);
   const snapshot: JobSnapshot = {
     photoUri,
     transcript,
@@ -182,6 +201,13 @@ export function CheckInScreen({
   itemKindRef.current = itemKind;
   const statusRef = useRef(currentStatus);
   statusRef.current = currentStatus;
+  const lockedRef = useRef(locked);
+  lockedRef.current = locked;
+
+  const isUntouchedBooking = useCallback(
+    () => statusRef.current === 'booked' && jobSignature(latest.current) === openedSig.current,
+    []
+  );
 
   const writeDraft = useCallback(() => {
     const s = latest.current;
@@ -190,6 +216,7 @@ export function CheckInScreen({
       photoUri: s.photoUri,
       itemKind: itemKindRef.current,
       bike: s.bike,
+      bikeFromHistory: bikeFromHistory.current,
       transcript: s.transcript,
       inspectionTranscript: s.inspectionTranscript,
       comments: s.comments,
@@ -202,6 +229,7 @@ export function CheckInScreen({
       customerId: r.customerId,
       customerKey: r.customerKey,
       jobStatus: statusRef.current,
+      untouchedBooking: isUntouchedBooking(),
     });
   }, []);
 
@@ -221,6 +249,10 @@ export function CheckInScreen({
         if (customerKey !== r.customerKey) {
           r.customerId = s.customer ? await saveCustomer(s.customer, r.customerId) : null;
           r.customerKey = customerKey;
+        }
+        // Not when another customer has been put in meanwhile.
+        if (current() && customerKey === JSON.stringify(latest.current.customer)) {
+          setCustomerId(r.customerId ?? null);
         }
         r.jobId = await saveJob({
           jobId: r.jobId,
@@ -253,11 +285,20 @@ export function CheckInScreen({
     });
   }, []);
 
+  // Changes what is stored for the current job, after the saves already queued:
+  // one still running would otherwise put its own photo or customer back.
+  const patchRemote = useCallback((patch: Partial<RemoteJob>) => {
+    const r = remote.current;
+    saveChain.current = saveChain.current.then(() => {
+      Object.assign(r, patch);
+    });
+  }, []);
+
   // Saves changes that are still waiting (e.g. held by an open note) before
   // switching job.
   const flushSave = useCallback(() => {
     const s = latest.current;
-    if (jobSignature(s) === lastSig.current || snapshotIsEmpty(s)) return;
+    if (jobSignature(s) === lastSig.current || snapshotIsEmpty(s) || isUntouchedBooking()) return;
     persistRemote(s, remote.current);
   }, []);
 
@@ -287,6 +328,10 @@ export function CheckInScreen({
           customerId: draft.customerId,
           customerKey: draft.customerKey ?? 'null',
         };
+        markOpened.current = draft.untouchedBooking ?? false;
+        bikeFromHistory.current = draft.bikeFromHistory ?? false;
+        bikesOfferedFor.current = draft.customerId ?? null;
+        setCustomerId(draft.customerId ?? null);
         setPhotoUri(photo);
         setItemKind(draft.itemKind ?? null);
         if (draft.bike) setBikeAnalysis({ status: 'ready', bike: draft.bike });
@@ -316,21 +361,102 @@ export function CheckInScreen({
   // note or recording holds the save until the field is left / it finishes.
   useEffect(() => {
     if (!restored.current) return;
-    writeDraft();
     const sig = jobSignature(latest.current);
+    if (markOpened.current) {
+      markOpened.current = false;
+      openedSig.current = sig;
+    }
+    writeDraft();
     if (skipNextSave.current) {
       skipNextSave.current = false;
       lastSig.current = sig;
       return;
     }
     if (holdSave || phase !== 'idle') return;
-    if (sig === lastSig.current || snapshotIsEmpty(latest.current)) return;
+    if (sig === lastSig.current || snapshotIsEmpty(latest.current) || isUntouchedBooking()) return;
     persistRemote(latest.current, remote.current);
   }, [photoUri, itemKind, bikeAnalysis, transcript, tasks, inspectionTasks, order, inspection, inspectionTranscript, comments, holdSave, phase, currentStatus]);
 
   const saveCustomerForm = useCallback((customer: Customer, bikeNumber: string) => {
+    // Unknown until saved, so the previous customer's jobs don't show for this one.
+    if (JSON.stringify(customer) !== JSON.stringify(latest.current.customer)) setCustomerId(null);
     setOrder((current) => ({ ...current, customer, bikeNumber }));
   }, []);
+
+  // An existing customer goes on the order at once; their row needs no save.
+  const pickCustomer = useCallback(({ id, customer }: SavedCustomer) => {
+    patchRemote({ customerId: id, customerKey: JSON.stringify(customer) });
+    setOrder((current) => ({ ...current, customer }));
+    setCustomerId(id);
+  }, []);
+
+  const clearBike = useCallback(() => {
+    analysisRun.current += 1;
+    photoBase64.current = null;
+    bikeFromHistory.current = false;
+    historyBike.current = null;
+    patchRemote({ imagePath: null, uploadedPhotoUri: null });
+    setPhotoUri(null);
+    setItemKind(null);
+    setBikeAnalysis({ status: 'idle' });
+  }, []);
+
+  // Puts an earlier job's bike and photo on the order.
+  const applyPreviousBike = useCallback((job: Job) => {
+    if (!job.bike) return;
+    const data = reusedBike(job.bike);
+    const uri = jobImageUrl(job.imagePath);
+    clearBike();
+    patchRemote({ imagePath: job.imagePath });
+    bikeFromHistory.current = true;
+    historyBike.current = { bike: data, photoUri: uri };
+    setPhotoUri(uri);
+    setItemKind('bike');
+    setBikeAnalysis({ status: 'ready', bike: data });
+    setHistoryMode(null);
+  }, []);
+
+  // A customer came on the order: their only bike is filled in, several are offered.
+  // A bike that staff photographed, entered or edited stays.
+  const offerBikes = useCallback((jobs: Job[]) => {
+    if (lockedRef.current) return;
+    const { photoUri: currentPhoto, bike: currentBike } = latest.current;
+    const unchangedHistoryBike =
+      historyBike.current !== null &&
+      historyBike.current.bike === currentBike &&
+      historyBike.current.photoUri === currentPhoto;
+    if ((currentPhoto || currentBike) && !unchangedHistoryBike) return;
+    if (unchangedHistoryBike) clearBike();
+    const bikes = distinctBikes(jobs);
+    if (bikes.length === 1) {
+      // Filling in an opened booking isn't staff changing it.
+      markOpened.current = isUntouchedBooking();
+      applyPreviousBike(bikes[0]);
+    }
+    // iOS can't present a modal while the booking list is still sliding away.
+    if (bikes.length > 1) setTimeout(() => setHistoryMode('bikes'), Platform.OS === 'ios' ? 500 : 0);
+  }, []);
+
+  // Also when the order changes: the one just left is now an earlier job.
+  useEffect(() => {
+    setCustomerJobs((jobs) => jobs.filter((job) => job.customerId === customerId));
+    if (!customerId) return;
+    let cancelled = false;
+    fetchJobs({ customerId })
+      .then((jobs) => {
+        if (cancelled) return;
+        setCustomerJobs(jobs);
+        if (bikesOfferedFor.current === customerId) return;
+        bikesOfferedFor.current = customerId;
+        offerBikes(jobs.filter((job) => job.id !== remote.current.jobId));
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : String(err));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [customerId, order.bookingId]);
 
   // Import a booking: its customer, its tasks (before any already noted) and,
   // if the photo hasn't produced bike data, the booking's bike.
@@ -338,8 +464,9 @@ export function CheckInScreen({
     // From now on the booking's row is the one saved. Its customer already
     // has a row, so it is only re-saved if edited.
     remote.current.jobId = booking.id;
-    remote.current.customerId = undefined;
+    remote.current.customerId = booking.customerId;
     remote.current.customerKey = JSON.stringify(booking.customer);
+    setCustomerId(booking.customerId);
     // Show the job's saved photo unless a photo has already been taken.
     if (booking.imagePath) {
       const bookingPhoto = jobImageUrl(booking.imagePath);
@@ -378,6 +505,13 @@ export function CheckInScreen({
     lastSig.current = '';
     setSaveStatus('idle');
     clearDraft();
+    setCustomerId(null);
+    setHistoryMode(null);
+    openedSig.current = null;
+    markOpened.current = false;
+    bikesOfferedFor.current = null;
+    bikeFromHistory.current = false;
+    historyBike.current = null;
     setPhotoUri(null);
     analysisRun.current += 1;
     photoBase64.current = null;
@@ -404,6 +538,10 @@ export function CheckInScreen({
     if (!loadRequest) return;
     newOrder();
     if (loadRequest.job) {
+      // A job already checked in keeps its bike as it was saved.
+      const booked = loadRequest.job.status === 'booked';
+      if (!booked || !loadRequest.offerBikes) bikesOfferedFor.current = loadRequest.job.customerId;
+      markOpened.current = booked;
       importBooking(loadRequest.job);
       skipNextSave.current = true;
     }
@@ -440,7 +578,7 @@ export function CheckInScreen({
       const photo = await toJpeg(result.assets[0].uri, 0.7);
       setPhotoUri(photo.uri);
       photoBase64.current = photo.base64;
-      void runPhotoAnalysis(photo.uri);
+      if (!bikeFromHistory.current) void runPhotoAnalysis(photo.uri);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -671,36 +809,6 @@ export function CheckInScreen({
 
           <StepLock tab="note" gap={20}>
             <StepEmployeePicker tab="note" />
-            <View
-              style={styles.photoSection}
-              onLayout={(e) => (photoSectionY.current = e.nativeEvent.layout.y)}
-            >
-              <PhotoCard
-                uri={photoUri}
-                onTakePhoto={takePhoto}
-                onAddManually={bike ? undefined : () => setShowManualBike(true)}
-                addedManually={!!bike}
-              />
-              {photoUri && itemKind && itemKind !== 'bike' ? (
-                <View style={styles.bikeDetailsCard}>
-                  <Text style={styles.itemKindText}>{ITEM_KIND_LABELS[itemKind]}</Text>
-                </View>
-              ) : null}
-              {(photoUri || bike) && bikeAnalysis.status !== 'idle' ? (
-                <View
-                  style={styles.bikeDetailsCard}
-                  onLayout={(e) => (bikeDetailsY.current = e.nativeEvent.layout.y)}
-                >
-                  <BikeDetails
-                    key={`${customerFormKey}-${photoUri ?? 'manual'}`}
-                    expandNonce={focus?.section === 'bike' ? focus.nonce : 0}
-                    state={bikeAnalysis}
-                    onRetry={runBikeAnalysis}
-                    onChange={(bike) => setBikeAnalysis({ status: 'ready', bike })}
-                  />
-                </View>
-              ) : null}
-            </View>
           </StepLock>
 
           {/* Outside the lock: the customer can be corrected while Mottagning is Klar. */}
@@ -714,8 +822,42 @@ export function CheckInScreen({
               bikeNumber={order.bikeNumber}
               onImportBooking={() => setShowBookings(true)}
               onSave={saveCustomerForm}
+              onPickCustomer={pickCustomer}
+              onShowHistory={previousJobs.length > 0 ? () => setHistoryMode('jobs') : undefined}
               expandNonce={focus?.section === 'customer' ? focus.nonce : 0}
             />
+          </View>
+
+          <View onLayout={(e) => (photoSectionY.current = e.nativeEvent.layout.y)}>
+            <StepLock tab="note" gap={20}>
+              <View style={styles.photoSection}>
+                <PhotoCard
+                  uri={photoUri}
+                  onTakePhoto={takePhoto}
+                  onAddManually={bike ? undefined : () => setShowManualBike(true)}
+                  addedManually={!!bike}
+                />
+                {photoUri && itemKind && itemKind !== 'bike' ? (
+                  <View style={styles.bikeDetailsCard}>
+                    <Text style={styles.itemKindText}>{ITEM_KIND_LABELS[itemKind]}</Text>
+                  </View>
+                ) : null}
+                {(photoUri || bike) && bikeAnalysis.status !== 'idle' ? (
+                  <View
+                    style={styles.bikeDetailsCard}
+                    onLayout={(e) => (bikeDetailsY.current = e.nativeEvent.layout.y)}
+                  >
+                    <BikeDetails
+                      key={`${customerFormKey}-${photoUri ?? 'manual'}`}
+                      expandNonce={focus?.section === 'bike' ? focus.nonce : 0}
+                      state={bikeAnalysis}
+                      onRetry={runBikeAnalysis}
+                      onChange={(bike) => setBikeAnalysis({ status: 'ready', bike })}
+                    />
+                  </View>
+                ) : null}
+              </View>
+            </StepLock>
           </View>
 
           {/* Written by the customer when booking: read-only. */}
@@ -859,6 +1001,20 @@ export function CheckInScreen({
         visible={showBookings}
         onClose={() => setShowBookings(false)}
         onPick={importBooking}
+      />
+      <PreviousJobsModal
+        mode={historyMode}
+        jobs={previousJobs}
+        onClose={() => setHistoryMode(null)}
+        onUseBike={locked ? undefined : applyPreviousBike}
+        onOtherBike={
+          locked || (historyMode === 'jobs' && !bikeFromHistory.current)
+            ? undefined
+            : () => {
+                if (bikeFromHistory.current) clearBike();
+                setHistoryMode(null);
+              }
+        }
       />
       <ManualBikeModal
         visible={showManualBike}

@@ -2,6 +2,10 @@
 
 Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before writing any code.
 
+# Project wiki
+
+Terms, known issues and future to-dos are in `llm-wiki/`. Start with `llm-wiki/INDEX.md` and open only the files the task needs.
+
 # Language
 
 Write all code identifiers in English, never Swedish. This includes function names, variable names, type names, component names, file names, and folder names.

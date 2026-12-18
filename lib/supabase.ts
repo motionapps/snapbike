@@ -1,16 +1,16 @@
 import 'react-native-url-polyfill/auto';
-import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
-import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
 import { BikeData } from './bikeAnalysis';
 import { normalizeEmail, normalizePhone, toInternational } from './contact';
+import { shrinkForUpload } from './image';
 import { InspectionState } from './inspection';
 import {
   Customer,
   Job,
   JobListSendState,
+  SavedCustomer,
   Task,
   JobStatus,
   jobTotal,
@@ -60,23 +60,13 @@ export type JobInput = {
   inspection: InspectionState;
 };
 
-/** Uploads a photo to the service bucket and returns its storage path. */
+/** Shrinks a photo, uploads it to the service bucket and returns its storage path. */
 export async function uploadJobImage(imageUri: string): Promise<string> {
-  // The legacy FileSystem API is native-only; on web the picker returns a
-  // blob:/data: URL that plain fetch can read.
-  let body: Blob | ArrayBuffer;
-  if (Platform.OS === 'web') {
-    body = await (await fetch(imageUri)).blob();
-  } else {
-    const base64 = await FileSystem.readAsStringAsync(imageUri, {
-      encoding: FileSystem.EncodingType.Base64,
-    });
-    body = decode(base64);
-  }
-  const imagePath = `photos/${Date.now()}.jpg`;
+  const { base64, format } = await shrinkForUpload(imageUri);
+  const imagePath = `photos/${Date.now()}.${format === 'webp' ? 'webp' : 'jpg'}`;
   const { error } = await supabase.storage
     .from('service')
-    .upload(imagePath, body, { contentType: 'image/jpeg' });
+    .upload(imagePath, decode(base64), { contentType: `image/${format}` });
   if (error) {
     throw new Error(`Bilduppladdning misslyckades: ${error.message}`);
   }
@@ -113,7 +103,7 @@ export async function saveJob({
     bike_number: bikeNumber.trim() || null,
     inspection,
     ...(customerId !== undefined ? { customer_id: customerId } : {}),
-    ...(imagePath ? { image_path: imagePath } : {}),
+    image_path: imagePath,
   };
 
   if (!jobId) {
@@ -188,7 +178,7 @@ export async function saveCustomer(
 }
 
 /** Customers whose name or phone contains the text, for autofill. */
-export async function searchCustomers(text: string): Promise<Customer[]> {
+export async function searchCustomers(text: string): Promise<SavedCustomer[]> {
   // Characters that would break the PostgREST or() filter.
   const term = text.trim().replace(/[,()*%\\]/g, '');
   if (term.length < 2) return [];
@@ -196,14 +186,14 @@ export async function searchCustomers(text: string): Promise<Customer[]> {
   const phonePattern = `%${toInternational(term)}%`;
   const { data, error } = await supabase
     .from('service_customer')
-    .select('first_name, last_name, phone, email')
+    .select('id, first_name, last_name, phone, email')
     .or(`first_name.ilike.${pattern},last_name.ilike.${pattern},phone.ilike.${phonePattern}`)
     .order('first_name')
     .limit(6);
   if (error) {
     throw new Error(`Kunde inte söka kunder: ${error.message}`);
   }
-  return (data as CustomerRow[]).map(toCustomer);
+  return (data as (CustomerRow & { id: string })[]).map((row) => ({ id: row.id, customer: toCustomer(row) }));
 }
 
 type JobRow = {
@@ -220,6 +210,7 @@ type JobRow = {
   image_path: string | null;
   total: number;
   status: JobStatus;
+  customer_id: string | null;
   customer: CustomerRow | null;
   bike: BikeData | null;
   bike_number: string | null;
@@ -233,7 +224,7 @@ type JobRow = {
 };
 
 const JOB_COLUMNS =
-  'id, created_at, booked_for, booking_number, transcript, inspection_transcript, customer_comment, mechanic_comment, tasks, inspection_tasks, image_path, total, status, customer:service_customer(first_name, last_name, phone, email), bike, bike_number, inspection, share_token, sent_to_customer_at, customer_responded_at, received_by, inspected_by, worked_by';
+  'id, created_at, booked_for, booking_number, transcript, inspection_transcript, customer_comment, mechanic_comment, tasks, inspection_tasks, image_path, total, status, customer_id, customer:service_customer(first_name, last_name, phone, email), bike, bike_number, inspection, share_token, sent_to_customer_at, customer_responded_at, received_by, inspected_by, worked_by';
 
 function toJob(row: JobRow): Job {
   return {
@@ -250,6 +241,7 @@ function toJob(row: JobRow): Job {
     imagePath: row.image_path,
     total: Number(row.total),
     status: row.status,
+    customerId: row.customer_id,
     customer: row.customer ? toCustomer(row.customer) : null,
     bike: row.bike,
     bikeNumber: row.bike_number ?? '',
@@ -261,11 +253,12 @@ function toJob(row: JobRow): Job {
   };
 }
 
-/** Fetches saved jobs, newest first, optionally only one status. */
+/** Fetches saved jobs, newest first, optionally only one status, bike tag or customer. */
 export async function fetchJobs({
   status,
   bikeNumber,
-}: { status?: JobStatus; bikeNumber?: string } = {}): Promise<Job[]> {
+  customerId,
+}: { status?: JobStatus; bikeNumber?: string; customerId?: string } = {}): Promise<Job[]> {
   await pendingStatusWrites;
   let query = supabase
     .from('service_jobs')
@@ -273,6 +266,7 @@ export async function fetchJobs({
     .order('created_at', { ascending: false });
   if (status) query = query.eq('status', status);
   if (bikeNumber) query = query.eq('bike_number', bikeNumber);
+  if (customerId) query = query.eq('customer_id', customerId);
   const { data, error } = await query;
 
   if (error) {
@@ -471,4 +465,15 @@ export function jobImageUrl(imagePath: string | null): string | null {
   if (!imagePath) return null;
   return supabase.storage.from('service').getPublicUrl(imagePath).data
     .publicUrl;
+}
+
+/** Width of the thumbnails on the job cards and in the job detail, in pixels. */
+const THUMB_WIDTH = 320;
+
+/** Public URL for a small version of a photo, resized (and cached) by Supabase. */
+export function jobThumbUrl(imagePath: string | null): string | null {
+  if (!imagePath) return null;
+  return supabase.storage
+    .from('service')
+    .getPublicUrl(imagePath, { transform: { width: THUMB_WIDTH } }).data.publicUrl;
 }

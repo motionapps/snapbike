@@ -11,17 +11,15 @@ import {
   View,
 } from 'react-native';
 import { isUpcomingWebBooking } from '../lib/bookings';
-import { jobImageUrl } from '../lib/supabase';
+import { jobImageUrl, jobThumbUrl } from '../lib/supabase';
 import { heardWords } from '../lib/spokenBike';
 import { colors, jobDetailColors } from '../lib/theme';
-import { Job, JobStatus, jobTotal, openChoices, productTotal, standardPrice, taskProductsTotal } from '../lib/types';
-
-const kr = (n: number) => `${n.toLocaleString('sv-SE')} kr`;
+import { Job, JobStatus } from '../lib/types';
 import { BikeDetails } from './BikeDetails';
 import { JobHeader } from './JobHeader';
 import { CommentField, JobNotesModal, NoteEntry } from './JobNotesModal';
+import { JobOverview } from './JobOverview';
 import { PartOrdersProvider } from './PartOrders';
-import { ProductLine } from './ProductDetail';
 import { StatusPill } from './StatusPill';
 import { ZoomableImageModal } from './ZoomableImageModal';
 import { styles } from './JobDetailModal.styles';
@@ -64,16 +62,6 @@ export function JobDetailModal({
   // Snapshot of what the notes modal shows; null when it is closed.
   const [notes, setNotes] = useState<NoteEntry[] | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-
-  // Rough overview of everything to do; denied Jobblista tasks are left out.
-  const overviewTasks = job
-    ? [...job.tasks, ...job.inspectionTasks.filter((task) => task.approval !== 'nekad')]
-    : [];
-  const laborTotal = overviewTasks.reduce((sum, task) => sum + task.price, 0);
-  const productsTotal = overviewTasks.reduce(
-    (sum, task) => sum + taskProductsTotal(task),
-    0
-  );
 
   const transcripts: NoteEntry[] = job
     ? [
@@ -275,7 +263,7 @@ export function JobDetailModal({
                 onPress={() => setZoomUri(jobImageUrl(job.imagePath))}
               >
                 <Image
-                  source={jobImageUrl(job.imagePath)}
+                  source={jobThumbUrl(job.imagePath)}
                   style={styles.photo}
                   contentFit="cover"
                   transition={200}
@@ -295,67 +283,7 @@ export function JobDetailModal({
               </View>
             ) : null}
 
-            <View style={styles.overview}>
-              {overviewTasks.length === 0 ? (
-                <Text style={styles.overviewEmpty}>Inga jobb än</Text>
-              ) : (
-                overviewTasks.map((task) => (
-                  <View key={task.id} style={styles.overviewRow}>
-                    <Text style={styles.overviewTitle}>{task.title}</Text>
-                    <View style={styles.overviewLineRow}>
-                      <Text style={styles.overviewLine}>Arbete</Text>
-                      <Text style={styles.overviewLine}>{kr(task.price)}</Text>
-                    </View>
-                    {task.products.map((product) => (
-                      <View key={product.id} style={styles.overviewLineRow}>
-                        <ProductLine product={product}>
-                          <Text style={[styles.overviewLine, styles.overviewProductName]}>
-                            {(product.quantity ?? 1) > 1
-                              ? `${product.quantity} × ${product.name} (${kr(product.price)}/st)`
-                              : product.name}
-                          </Text>
-                        </ProductLine>
-                        <Text style={styles.overviewLine}>{kr(productTotal(product))}</Text>
-                      </View>
-                    ))}
-                    {openChoices(task).map((choice) => (
-                      <View key={choice.id} style={styles.overviewLineRow}>
-                        <Text style={styles.overviewLine}>{choice.part} (ej vald)</Text>
-                        <Text style={styles.overviewLine}>från {kr(standardPrice(choice))}</Text>
-                      </View>
-                    ))}
-                    {task.note?.trim() ? (
-                      <Text style={styles.overviewNote}>{task.note.trim()}</Text>
-                    ) : null}
-                  </View>
-                ))
-              )}
-              {[
-                { label: 'Verkstadskommentar', text: job.mechanicComment },
-                { label: 'Kundkommentar', text: job.customerComment },
-              ]
-                .filter((comment) => comment.text.trim() !== '')
-                .map((comment) => (
-                  <View key={comment.label} style={styles.overviewRow}>
-                    <Text style={styles.overviewTitle}>{comment.label}</Text>
-                    <Text style={styles.overviewNote}>{comment.text.trim()}</Text>
-                  </View>
-                ))}
-              <View style={styles.overviewLineRow}>
-                <Text style={styles.overviewLine}>Arbete</Text>
-                <Text style={styles.overviewLine}>{kr(laborTotal)}</Text>
-              </View>
-              <View style={styles.overviewLineRow}>
-                <Text style={styles.overviewLine}>Produkter</Text>
-                <Text style={styles.overviewLine}>{kr(productsTotal)}</Text>
-              </View>
-              <View style={styles.totalRow}>
-                <Text style={styles.totalLabel}>Totalt</Text>
-                <Text style={styles.totalValue}>
-                  {kr(jobTotal(job.tasks, job.inspectionTasks))}
-                </Text>
-              </View>
-            </View>
+            <JobOverview job={job} />
 
             {isUpcomingWebBooking(job) ? null : (
               <Pressable

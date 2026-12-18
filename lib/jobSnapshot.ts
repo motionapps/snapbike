@@ -62,11 +62,13 @@ export function snapshotIsEmpty(s: JobSnapshot): boolean {
 
 /**
  * job null = start an empty job. focusBikeDetails opens and scrolls to Mer information;
- * editCustomer does the same with the customer section.
+ * editCustomer does the same with the customer section. offerBikes: opened in Mottagning,
+ * so a booking without a bike gets the customer's earlier one.
  */
 export type LoadRequest = {
   job: Job | null;
   nonce: number;
   focusBikeDetails?: boolean;
   editCustomer?: boolean;
+  offerBikes?: boolean;
 };

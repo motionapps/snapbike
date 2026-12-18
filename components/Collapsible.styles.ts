@@ -17,6 +17,24 @@ export const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  // As wide as its text, so the rest of the header is free to slide the content.
+  headerTextsFitted: {
+    flexGrow: 0,
+    flexShrink: 1,
+    flexBasis: 'auto',
+  },
+  titleButton: {
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  titleButtonPressed: {
+    opacity: 0.6,
+  },
+  headerSpace: {
+    flex: 1,
+  },
   headerText: {
     fontSize: fontSize.body,
     color: colors.text,

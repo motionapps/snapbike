@@ -88,6 +88,9 @@ export type Customer = {
   email: string;
 };
 
+/** An existing customer and their row id. */
+export type SavedCustomer = { id: string; customer: Customer };
+
 export const EMPTY_CUSTOMER: Customer = {
   firstName: '',
   lastName: '',
@@ -233,6 +236,7 @@ export type Job = {
   imagePath: string | null;
   total: number;
   status: JobStatus;
+  customerId: string | null;
   customer: Customer | null;
   bike: BikeData | null;
   /** Workshop tag number; empty when none was given. */

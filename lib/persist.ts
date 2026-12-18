@@ -20,6 +20,8 @@ export type Draft = {
   itemKind?: ItemKind | null;
   /** Photo analysis; missing in drafts saved before it existed. */
   bike?: BikeData | null;
+  /** The bike came from an earlier job; missing in drafts saved before it existed. */
+  bikeFromHistory?: boolean;
   transcript: string;
   /** Besiktning transcript; missing in drafts saved before it existed. */
   inspectionTranscript?: string;
@@ -40,6 +42,8 @@ export type Draft = {
   customerKey?: string;
   /** Status of the saved job; missing in drafts saved before it existed. */
   jobStatus?: JobStatus | null;
+  /** A booking that has only been opened: restoring it must not check it in. */
+  untouchedBooking?: boolean;
   savedAt: number;
 };
 

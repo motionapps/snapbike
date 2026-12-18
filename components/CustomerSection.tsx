@@ -4,7 +4,7 @@ import { KeyboardTypeOptions, Pressable, Text, TextInput, View } from 'react-nat
 import { normalizeEmail, normalizePhone } from '../lib/contact';
 import { searchCustomers } from '../lib/supabase';
 import { colors } from '../lib/theme';
-import { Customer, EMPTY_CUSTOMER } from '../lib/types';
+import { Customer, EMPTY_CUSTOMER, SavedCustomer } from '../lib/types';
 import { Collapsible } from './Collapsible';
 import { styles } from './CustomerSection.styles';
 import { FitPressable } from './FitPressable';
@@ -22,6 +22,10 @@ type Props = {
   bikeNumber: string;
   onImportBooking: () => void;
   onSave: (customer: Customer, bikeNumber: string) => void;
+  /** An existing customer was picked: goes on the order at once. */
+  onPickCustomer: (match: SavedCustomer) => void;
+  /** Omitted = the customer has no earlier jobs. */
+  onShowHistory?: () => void;
   /** Changing it to a non-zero value expands the section. */
   expandNonce?: number;
 };
@@ -29,13 +33,16 @@ type Props = {
 /**
  * Below the bike details: fetch a booking, or fill in the customer and the bike tag.
  * Every field is optional so a job can be filled in partially; the tag must be 1–100
- * when given. Saved with the button, as a half-typed phone would become its own customer.
+ * when given. Saved with the button, as a half-typed phone would become its own customer;
+ * picking an existing customer needs no save.
  */
 export function CustomerSection({
   customer: saved,
   bikeNumber: savedBikeNumber,
   onImportBooking,
   onSave,
+  onPickCustomer,
+  onShowHistory,
   expandNonce,
 }: Props) {
   const [customer, setCustomer] = useState<Customer>(saved ?? EMPTY_CUSTOMER);
@@ -43,7 +50,7 @@ export function CustomerSection({
 
   const [wide, setWide] = useState(false);
   const [searchField, setSearchField] = useState<SearchField | null>(null);
-  const [matches, setMatches] = useState<Customer[]>([]);
+  const [matches, setMatches] = useState<SavedCustomer[]>([]);
 
   // The tag can arrive from the photo while the form is open: fill in only the tag.
   useEffect(() => {
@@ -70,16 +77,17 @@ export function CustomerSection({
     };
   }, [searchText]);
 
-  const pick = (match: Customer) => {
-    setCustomer(match);
+  const pick = (match: SavedCustomer) => {
+    setCustomer(match.customer);
     setSearchField(null);
     setMatches([]);
+    onPickCustomer(match);
   };
 
   // The option value is the match's index, so a pick fills the whole customer.
   // Searching by phone puts the number first, with the name under it.
   const matchOptions = (field: SearchField): DropdownOption[] =>
-    matches.map((match, index) => {
+    matches.map(({ customer: match }, index) => {
       const name = [match.firstName, match.lastName].filter(Boolean).join(' ');
       const phoneFirst = field === 'phone' && !!match.phone;
       return {
@@ -145,6 +153,19 @@ export function CustomerSection({
                 .filter(Boolean)
                 .join(' · ')
             : undefined
+        }
+        onPressTitle={saved ? onShowHistory : undefined}
+        headerRight={
+          saved && onShowHistory ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={onShowHistory}
+              hitSlop={8}
+              style={({ pressed }) => [styles.historyButton, pressed && styles.historyButtonPressed]}
+            >
+              <Text style={styles.historyText}>Visa tidigare jobb</Text>
+            </Pressable>
+          ) : null
         }
         initiallyOpen
         expandNonce={expandNonce}
