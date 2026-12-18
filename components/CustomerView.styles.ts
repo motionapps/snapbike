@@ -17,6 +17,29 @@ export const c = {
 
 export const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: c.bg },
+  tabs: {
+    flexDirection: 'row',
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: c.border,
+  },
+  /** Leaves room for the preview's close button. */
+  tabsPreview: { paddingRight: 64 },
+  tab: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
+  tabActive: { borderBottomColor: c.primary },
+  tabText: { color: c.textSecondary, fontSize: fontSize.body, fontFamily: fonts.semiBold },
+  tabTextActive: { color: c.text },
+  messages: { flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center' },
   center: { alignItems: 'center', justifyContent: 'center', padding: 24, gap: 10 },
   centerText: { textAlign: 'center' },
   content: {

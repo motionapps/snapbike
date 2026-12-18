@@ -35,8 +35,9 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json(405, { error: 'Method not allowed' });
   if (!ELKS_USERNAME || !ELKS_PASSWORD) return json(500, { error: 'SMS-tjänsten är inte konfigurerad' });
 
-  const { customerId, body } = (await req.json().catch(() => ({}))) as {
+  const { customerId, jobId, body } = (await req.json().catch(() => ({}))) as {
     customerId?: string;
+    jobId?: string | null;
     body?: string;
   };
   const text = (body ?? '').trim();
@@ -56,6 +57,17 @@ Deno.serve(async (req) => {
   const to = toE164((customer.phone as string | null) ?? '');
   if (!to) return json(400, { error: 'Kunden har inget giltigt telefonnummer' });
 
+  // Only a job of this customer, so the message never shows on someone else's link.
+  const { data: job, error: jobError } = jobId
+    ? await supabase
+        .from('service_jobs')
+        .select('id')
+        .eq('id', jobId)
+        .eq('customer_id', customerId)
+        .maybeSingle()
+    : { data: null, error: null };
+  if (jobError) return json(500, { error: `Kunde inte hämta jobbet: ${jobError.message}` });
+
   const elks = await fetch('https://api.46elks.com/a1/sms', {
     method: 'POST',
     headers: {
@@ -71,8 +83,8 @@ Deno.serve(async (req) => {
 
   const { data: message, error: insertError } = await supabase
     .from('service_messages')
-    .insert({ customer_id: customerId, direction: 'out', body: text })
-    .select('id, created_at, customer_id, direction, body')
+    .insert({ customer_id: customerId, job_id: job?.id ?? null, direction: 'out', body: text })
+    .select('id, created_at, customer_id, job_id, direction, body')
     .single();
   if (insertError) return json(500, { error: `SMS skickat men kunde inte sparas: ${insertError.message}` });
 

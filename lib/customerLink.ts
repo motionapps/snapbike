@@ -1,5 +1,6 @@
 import type { BikeData } from './bikeAnalysis';
 import type { InspectionState } from './inspection';
+import type { ThreadMessage } from './messages';
 import { supabase } from './supabase';
 import type { JobStatus, Task } from './types';
 
@@ -43,8 +44,8 @@ export type CustomerJob = {
   tasks: Task[];
   /** The Jobblista as sent; null until "Skicka till kund". */
   inspectionTasks: Task[] | null;
-  /** The current, possibly unsent Jobblista, for the staff preview. */
-  draftInspectionTasks: Task[];
+  /** The current, possibly unsent Jobblista, for the staff preview; null for customers. */
+  draftInspectionTasks: Task[] | null;
   sentAt: string | null;
   inspection: InspectionState;
   bike: BikeData | null;
@@ -52,6 +53,8 @@ export type CustomerJob = {
   imagePath: string | null;
   firstName: string | null;
   respondedAt: string | null;
+  /** False once the job is closed, or when it has no customer. */
+  canMessage: boolean;
 };
 
 export async function fetchCustomerJob(token: string): Promise<CustomerJob | null> {
@@ -74,6 +77,30 @@ export async function sendCustomerResponse(
         : 'Kunde inte skicka svaret. Försök igen.'
     );
   }
+}
+
+/** Longest message a customer may send; same limit as service_customer_send_message. */
+export const CUSTOMER_MESSAGE_MAX = 1000;
+
+/** The messages about this job, oldest first. */
+export async function fetchCustomerMessages(token: string): Promise<ThreadMessage[]> {
+  const { data, error } = await supabase.rpc('service_customer_messages', { token });
+  if (error) throw new Error('Kunde inte hämta meddelandena. Försök igen.');
+  return data as ThreadMessage[];
+}
+
+export async function sendCustomerMessage(token: string, body: string): Promise<ThreadMessage> {
+  const { data, error } = await supabase.rpc('service_customer_send_message', { token, body });
+  if (error) {
+    throw new Error(
+      error.message.includes('rate_limited')
+        ? 'Du har skickat många meddelanden. Vänta en stund eller ring verkstaden.'
+        : error.message.includes('locked')
+          ? 'Jobbet är avslutat. Kontakta verkstaden om du har frågor.'
+          : 'Kunde inte skicka meddelandet. Försök igen.'
+    );
+  }
+  return data as ThreadMessage;
 }
 
 /** When the answer stops being changeable, or null if it is changeable without time limit (no answer yet). */

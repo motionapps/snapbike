@@ -359,7 +359,8 @@ export function JobListScreen({ active }: { active: boolean }) {
     try {
       const delivered = await sendMessageToPhone(
         order.customer?.phone ?? '',
-        shareMessage(order.customer?.firstName ?? '', storeName, jobListSend.shareToken)
+        shareMessage(order.customer?.firstName ?? '', storeName, jobListSend.shareToken),
+        jobId
       );
       if (delivered) return;
       setError('Jobblistan är sparad, men kunden saknar telefonnummer – inget SMS skickades.');
@@ -642,7 +643,8 @@ function ReadyRow() {
       const name = order.customer?.firstName.trim();
       const delivered = await sendMessageToPhone(
         order.customer?.phone ?? '',
-        `Hej${name ? ` ${name}` : ''}! Din cykel är klar och kan hämtas hos ${storeName}. Välkommen!`
+        `Hej${name ? ` ${name}` : ''}! Din cykel är klar och kan hämtas hos ${storeName}. Välkommen!`,
+        jobId
       );
       if (delivered) goToMessages();
       else setSmsError('Cykeln är klar, men kunden saknar telefonnummer – inget meddelande skickades.');

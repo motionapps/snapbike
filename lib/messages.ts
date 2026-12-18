@@ -8,9 +8,14 @@ export type Message = {
   id: string;
   createdAt: string;
   customerId: string;
+  /** The job it is about; the customer link only shows its own job's messages. */
+  jobId: string | null;
   direction: 'out' | 'in';
   body: string;
 };
+
+/** What a thread shows; all the customer link gets. */
+export type ThreadMessage = Pick<Message, 'id' | 'createdAt' | 'direction' | 'body'>;
 
 /** One customer's thread in the overview: their latest message. */
 export type Conversation = {
@@ -24,6 +29,7 @@ type MessageRow = {
   id: string;
   created_at: string;
   customer_id: string;
+  job_id: string | null;
   direction: 'out' | 'in';
   body: string;
 };
@@ -33,6 +39,7 @@ function toMessage(row: MessageRow): Message {
     id: row.id,
     createdAt: row.created_at,
     customerId: row.customer_id,
+    jobId: row.job_id,
     direction: row.direction,
     body: row.body,
   };
@@ -55,7 +62,7 @@ export async function customerIdByPhone(phone: string): Promise<string | null> {
 export async function fetchThread(customerId: string): Promise<Message[]> {
   const { data, error } = await supabase
     .from('service_messages')
-    .select('id, created_at, customer_id, direction, body')
+    .select('id, created_at, customer_id, job_id, direction, body')
     .eq('customer_id', customerId)
     .order('created_at', { ascending: true });
   if (error) throw new Error(`Kunde inte hämta meddelanden: ${error.message}`);
@@ -66,7 +73,7 @@ export async function fetchThread(customerId: string): Promise<Message[]> {
 export async function fetchConversations(): Promise<Conversation[]> {
   const { data, error } = await supabase
     .from('service_messages')
-    .select('id, created_at, customer_id, direction, body, customer:service_customer(first_name, last_name, phone)')
+    .select('id, created_at, customer_id, job_id, direction, body, customer:service_customer(first_name, last_name, phone)')
     .order('created_at', { ascending: false })
     .limit(1000);
   if (error) throw new Error(`Kunde inte hämta meddelanden: ${error.message}`);
@@ -88,18 +95,18 @@ export async function fetchConversations(): Promise<Conversation[]> {
 }
 
 /** Sends an outgoing message as SMS (46elks, via the send-sms edge function) and stores it. */
-export async function sendMessage(customerId: string, body: string): Promise<Message> {
+export async function sendMessage(customerId: string, body: string, jobId: string | null): Promise<Message> {
   if (!SEND_SMS) {
     const { data, error } = await supabase
       .from('service_messages')
-      .insert({ customer_id: customerId, direction: 'out', body: body.trim() })
-      .select('id, created_at, customer_id, direction, body')
+      .insert({ customer_id: customerId, job_id: jobId, direction: 'out', body: body.trim() })
+      .select('id, created_at, customer_id, job_id, direction, body')
       .single();
     if (error) throw new Error(`Kunde inte spara meddelandet: ${error.message}`);
     return toMessage(data as MessageRow);
   }
   const { data, error } = await supabase.functions.invoke('send-sms', {
-    body: { customerId, body: body.trim() },
+    body: { customerId, jobId, body: body.trim() },
   });
   if (error) {
     const detail = await (error as { context?: Response }).context?.json?.().catch(() => null);
@@ -109,9 +116,13 @@ export async function sendMessage(customerId: string, body: string): Promise<Mes
 }
 
 /** Messages the customer with this phone number; false if there is no such customer. */
-export async function sendMessageToPhone(phone: string, body: string): Promise<boolean> {
+export async function sendMessageToPhone(
+  phone: string,
+  body: string,
+  jobId: string | null
+): Promise<boolean> {
   const customerId = await customerIdByPhone(phone);
   if (!customerId) return false;
-  await sendMessage(customerId, body);
+  await sendMessage(customerId, body, jobId);
   return true;
 }

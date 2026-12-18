@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -17,6 +17,7 @@ import {
   silhouetteVariant,
 } from '../lib/bikeSilhouette';
 import {
+  CUSTOMER_MESSAGE_MAX,
   CustomerJob,
   WORKSHOP_NAME,
   WORKSHOP_PHONE,
@@ -24,7 +25,9 @@ import {
   canAnswerTask,
   changeDeadline,
   fetchCustomerJob,
+  fetchCustomerMessages,
   isPreviewLocation,
+  sendCustomerMessage,
   sendCustomerResponse,
 } from '../lib/customerLink';
 import { INSPECTION_TEMPLATE, inspectionItemsForTitle } from '../lib/inspection';
@@ -45,6 +48,7 @@ import {
 } from '../lib/types';
 import { useAppFonts } from '../lib/useAppFonts';
 import { c, styles } from './CustomerView.styles';
+import { MessageThread } from './MessageThread';
 
 type Approval = 'godkänd' | 'nekad';
 
@@ -76,6 +80,8 @@ export function CustomerView({ token, preview = isPreviewLocation() }: { token: 
   const [showPhoto, setShowPhoto] = useState(false);
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [tab, setTab] = useState<'proposal' | 'messages'>('proposal');
+  const loadMessages = useCallback(() => fetchCustomerMessages(token), [token]);
 
   const load = async () => {
     try {
@@ -220,7 +226,53 @@ export function CustomerView({ token, preview = isPreviewLocation() }: { token: 
     />
   );
 
+  const tabs = (
+    <View style={[styles.tabs, preview && styles.tabsPreview]} accessibilityRole="tablist">
+      {(['proposal', 'messages'] as const).map((key) => (
+        <Pressable
+          key={key}
+          onPress={() => setTab(key)}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: tab === key }}
+          style={[styles.tab, tab === key && styles.tabActive]}
+        >
+          <Text style={[styles.tabText, tab === key && styles.tabTextActive]}>
+            {key === 'proposal' ? 'Åtgärdsförslag' : 'Meddelanden'}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+
+  if (tab === 'messages') {
+    return (
+      <View style={styles.page}>
+        {tabs}
+        <View style={styles.messages}>
+          <MessageThread
+            light
+            active
+            own="in"
+            emptyText={`Har du en fråga? Skriv till ${WORKSHOP_NAME} här.`}
+            closedText={
+              preview
+                ? 'Här kan kunden skriva till er.'
+                : job.canMessage
+                  ? undefined
+                  : 'Det går inte att skriva här längre. Kontakta verkstaden om du har frågor.'
+            }
+            maxLength={CUSTOMER_MESSAGE_MAX}
+            load={loadMessages}
+            onSend={(body) => sendCustomerMessage(token, body)}
+          />
+        </View>
+      </View>
+    );
+  }
+
   return (
+    <View style={styles.page}>
+    {tabs}
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
       {preview ? (
         <View style={styles.lockedBanner}>
@@ -396,6 +448,7 @@ export function CustomerView({ token, preview = isPreviewLocation() }: { token: 
       )}
       {message ? <Text style={[styles.message, styles.centerText]}>{message}</Text> : null}
     </ScrollView>
+    </View>
   );
 }
 

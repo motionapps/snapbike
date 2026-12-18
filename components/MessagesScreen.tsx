@@ -2,18 +2,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Conversation,
-  Message,
   customerIdByPhone,
   fetchConversations,
   fetchThread,
@@ -23,17 +20,9 @@ import { useOrderContext } from '../lib/orderContext';
 import { useScrollToTop } from '../lib/scrollToTop';
 import { colors } from '../lib/theme';
 import { customerHasPhone } from '../lib/types';
+import { MessageThread, formatTime } from './MessageThread';
 import { styles } from './MessagesScreen.styles';
 import { webScroll, webScrollContent } from '../lib/webEdge';
-
-const timeFormat = new Intl.DateTimeFormat('sv-SE', {
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-
-const formatTime = (iso: string) => timeFormat.format(new Date(iso));
 
 /**
  * Meddelanden: with a current bike, the conversation with its customer;
@@ -93,7 +82,7 @@ export function MessagesScreen({ active }: { active: boolean }) {
         ) : !activeCustomerId ? (
           <Text style={styles.empty}>Spara kunden först för att kunna skicka meddelanden.</Text>
         ) : (
-          <Thread customerId={activeCustomerId} active={active} />
+          <Thread customerId={activeCustomerId} jobId={order.bookingId} active={active} />
         )}
       </View>
     );
@@ -187,117 +176,30 @@ function ConversationList({
   );
 }
 
-function Thread({ customerId, active }: { customerId: string; active: boolean }) {
-  const [messages, setMessages] = useState<Message[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [draft, setDraft] = useState('');
-  const [sending, setSending] = useState(false);
-  const scrollRef = useRef<ScrollView>(null);
-  // KeyboardAvoidingView measures itself relative to its parent, but the bike
-  // bar and title sit above it: offset by its distance from the window top.
-  const wrapRef = useRef<View>(null);
-  const [keyboardOffset, setKeyboardOffset] = useState(0);
-
-  useEffect(() => {
-    if (!active) return;
-    let cancelled = false;
-    setMessages(null);
-    fetchThread(customerId)
-      .then((list) => {
-        if (!cancelled) {
-          setMessages(list);
-          setError(null);
-        }
-      })
-      .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [customerId, active]);
-
-  const send = useCallback(async () => {
-    const body = draft.trim();
-    if (!body || sending) return;
-    setSending(true);
-    try {
-      const message = await sendMessage(customerId, body);
-      setMessages((current) => [...(current ?? []), message]);
-      setDraft('');
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setSending(false);
-    }
-  }, [draft, sending, customerId]);
+function Thread({
+  customerId,
+  jobId = null,
+  active,
+}: {
+  customerId: string;
+  /** The current bike's job; without one, a reply goes to the latest message's job. */
+  jobId?: string | null;
+  active: boolean;
+}) {
+  const latestJobId = useRef<string | null>(null);
+  const load = useCallback(async () => {
+    const messages = await fetchThread(customerId);
+    latestJobId.current = messages.findLast((m) => m.jobId)?.jobId ?? null;
+    return messages;
+  }, [customerId]);
 
   return (
-    <View
-      ref={wrapRef}
-      style={styles.root}
-      onLayout={() => wrapRef.current?.measureInWindow((_x, y) => setKeyboardOffset(y))}
-    >
-    <KeyboardAvoidingView
-      style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={keyboardOffset}
-    >
-      <ScrollView style={webScroll}
-        ref={scrollRef}
-        contentContainerStyle={[styles.thread, webScrollContent]}
-        keyboardShouldPersistTaps="handled"
-        onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
-      >
-        {!messages ? (
-          error ? (
-            <Text style={styles.empty}>{error}</Text>
-          ) : (
-            <ActivityIndicator color={colors.textSecondary} style={styles.loader} />
-          )
-        ) : messages.length === 0 ? (
-          <Text style={styles.empty}>Inga meddelanden med kunden än.</Text>
-        ) : (
-          messages.map((m) => (
-            <View
-              key={m.id}
-              style={[styles.bubble, m.direction === 'out' ? styles.bubbleOut : styles.bubbleIn]}
-            >
-              <Text style={m.direction === 'out' ? styles.bubbleTextOut : styles.bubbleText}>
-                {m.body}
-              </Text>
-              <Text style={m.direction === 'out' ? styles.bubbleTimeOut : styles.bubbleTime}>
-                {formatTime(m.createdAt)}
-              </Text>
-            </View>
-          ))
-        )}
-      </ScrollView>
-      {error && messages ? <Text style={styles.sendError}>{error}</Text> : null}
-      <View style={styles.composer}>
-        <TextInput
-          value={draft}
-          onChangeText={setDraft}
-          placeholder="Skriv ett meddelande"
-          placeholderTextColor={colors.textFaint}
-          style={styles.input}
-          multiline
-        />
-        <Pressable
-          onPress={send}
-          disabled={!draft.trim() || sending}
-          style={[styles.sendButton, (!draft.trim() || sending) && styles.sendDisabled]}
-          hitSlop={6}
-        >
-          {sending ? (
-            <ActivityIndicator color={colors.onAccent} size="small" />
-          ) : (
-            <Ionicons name="arrow-up" size={20} color={colors.onAccent} />
-          )}
-        </Pressable>
-      </View>
-    </KeyboardAvoidingView>
-    </View>
+    <MessageThread
+      active={active}
+      own="out"
+      emptyText="Inga meddelanden med kunden än."
+      load={load}
+      onSend={(body) => sendMessage(customerId, body, jobId ?? latestJobId.current)}
+    />
   );
 }
